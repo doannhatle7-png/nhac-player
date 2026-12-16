@@ -1,0 +1,1829 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Mâm Than Hi-Res — Máy phát nhạc của anh</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#0e1116; --bg2:#13171f; --card:#181d27; --card2:#1f2531; --hover:#232b3a;
+        --line:#262e3d; --line2:#323c4f;
+        --text:#f2f5f9; --muted:#9aa7ba; --faint:#6b788d;
+        --accent:#4f9cf9; --accent-d:#2f6fd0; --accent-ink:#08131f;
+        --gold:#f5b83d; --red:#f26d6d; --green:#3ecf8e;
+        --radius:10px; --radius-lg:14px;
+        --sidebar-w:236px; --sidebar-c:72px; --player-h:96px; --topbar-h:64px;
+        color-scheme:dark;
+      }
+      *{box-sizing:border-box}
+      html,body{height:100%}
+      body{margin:0;background:var(--bg);color:var(--text);font-family:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+      button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:36px;min-width:36px}
+      input,select{font:inherit;color:var(--text)}
+      a{color:var(--accent);text-decoration:none}
+      a:hover{text-decoration:underline}
+      :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+      ::-webkit-scrollbar{width:10px;height:10px}
+      ::-webkit-scrollbar-thumb{background:#2c3547;border-radius:6px;border:2px solid var(--bg)}
+      ::-webkit-scrollbar-track{background:transparent}
+      .muted{color:var(--muted)} .faint{color:var(--faint)} .small{font-size:.82rem}
+
+      /* ---------- Layout ---------- */
+      #app{display:flex;height:calc(100dvh - var(--player-h));overflow:hidden}
+      #sidebar{width:var(--sidebar-w);flex:0 0 auto;background:var(--bg2);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px 12px;overflow-y:auto;transition:width .22s ease,margin .22s ease;z-index:30}
+      body.sb-collapsed #sidebar{width:var(--sidebar-c)}
+      body.sb-collapsed #sidebar .nav-label,body.sb-collapsed #sidebar .nav-text,body.sb-collapsed #sidebar .brand-text,body.sb-collapsed #sidebar .pl-name{display:none}
+      body.sb-collapsed #sidebar .nav-item{justify-content:center;padding:10px 0}
+      #mainWrap{flex:1;display:flex;flex-direction:column;min-width:0}
+      #view{flex:1;overflow-y:auto;padding:8px 28px 34px;scroll-behavior:smooth}
+      .view-inner{max-width:1240px;margin:0 auto}
+      .page-anim{animation:pageIn .25s ease both}
+      @keyframes pageIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+      @media (prefers-reduced-motion:reduce){*{animation-duration:.001s!important;transition-duration:.001s!important}}
+
+      /* ---------- Sidebar ---------- */
+      .brand{display:flex;align-items:center;gap:10px;padding:4px 10px 16px}
+      .brand-mark{width:36px;height:36px;flex:0 0 auto;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+      .brand-mark svg{width:21px;height:21px}
+      .brand-text{font-weight:800;font-size:1.06rem;letter-spacing:-.01em;white-space:nowrap}
+      .brand-text span{display:block;font-weight:500;font-size:.68rem;color:var(--faint);letter-spacing:.04em}
+      .nav-label{font-size:.68rem;font-weight:700;letter-spacing:.12em;color:var(--faint);padding:16px 12px 6px;text-transform:uppercase;white-space:nowrap}
+      .nav-item{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;border-radius:8px;color:var(--muted);font-weight:500;font-size:.93rem;text-align:left;position:relative;transition:background .15s,color .15s}
+      .nav-item svg{width:20px;height:20px;flex:0 0 auto}
+      .nav-item:hover{background:var(--hover);color:var(--text)}
+      .nav-item.active{background:var(--card2);color:var(--text)}
+      .nav-item.active::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--accent)}
+      .nav-item .pl-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .sb-foot{margin-top:auto;padding:10px 12px 0;border-top:1px solid var(--line)}
+      .conn-chip{display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--muted)}
+      .dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:0 0 auto}
+      .dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(62,207,142,.15)}
+      .dot.off{background:var(--red)}
+
+      /* ---------- Topbar ---------- */
+      #topbar{height:var(--topbar-h);flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:0 28px;border-bottom:1px solid var(--line);background:rgba(14,17,22,.92);backdrop-filter:blur(8px);z-index:20}
+      .icon-btn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--muted);transition:background .15s,color .15s}
+      .icon-btn:hover{background:var(--hover);color:var(--text)}
+      .icon-btn svg{width:20px;height:20px}
+      .icon-btn.on{color:var(--accent)}
+      .icon-btn.faved{color:var(--gold)}
+      #searchBox{flex:1 1 auto;min-width:0;max-width:520px;display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 16px;height:44px;transition:border-color .15s}
+      #searchBox:focus-within{border-color:var(--accent)}
+      #searchBox svg{width:18px;height:18px;color:var(--faint);flex:0 0 auto}
+      #searchInput{flex:1;width:100%;background:none;border:0;outline:none;min-width:0;font-size:.95rem}
+      #searchInput::placeholder{color:var(--faint)}
+      .top-actions{margin-left:auto;display:flex;align-items:center;gap:8px;flex:0 0 auto}
+      .avatar{width:38px;height:38px;border-radius:50%;background:var(--accent-d);color:#fff;display:grid;place-items:center;font-weight:700;font-size:.9rem;flex:0 0 auto}
+      .btn{display:inline-flex;align-items:center;gap:8px;padding:0 18px;height:42px;border-radius:999px;font-weight:600;font-size:.9rem;transition:background .15s,transform .1s;white-space:nowrap}
+      .btn:active{transform:scale(.97)}
+      .btn-primary{background:var(--accent);color:var(--accent-ink)}
+      .btn-primary:hover{background:#6cb0fb}
+      .btn-ghost{background:var(--card2);color:var(--text);border:1px solid var(--line2)}
+      .btn-ghost:hover{background:var(--hover)}
+      .btn svg{width:18px;height:18px}
+      .btn:disabled{opacity:.55;cursor:wait}
+      .pass-wrap{position:relative}
+      .pass-wrap input{padding-right:84px!important}
+      .pass-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);height:34px;padding:0 12px;border-radius:8px;color:var(--muted);font-size:.82rem;font-weight:600}
+      .pass-toggle:hover{background:var(--hover);color:var(--text)}
+      .field .hint{font-size:.8rem;color:var(--faint);margin-top:6px}
+      .btn-sm{height:36px;padding:0 14px;font-size:.85rem}
+
+      /* ---------- Headings / sections ---------- */
+      .greeting{font-size:clamp(1.7rem,3.4vw,2.4rem);font-weight:800;letter-spacing:-.02em;margin:18px 0 2px}
+      .greet-sub{color:var(--muted);margin:0 0 8px}
+      .page-title{font-size:clamp(1.5rem,2.6vw,2rem);font-weight:800;letter-spacing:-.02em;margin:20px 0 4px}
+      .section-head{display:flex;align-items:baseline;gap:14px;margin:30px 0 14px}
+      .section-head h2{font-size:1.22rem;font-weight:700;margin:0;letter-spacing:-.01em}
+      .section-head .see-all{margin-left:auto;font-size:.85rem;font-weight:600;color:var(--muted)}
+      .section-head .see-all:hover{color:var(--accent);text-decoration:none}
+
+      /* ---------- Cards & grids ---------- */
+      .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:18px}
+      .grid-sm{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+      .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:12px;cursor:pointer;transition:background .18s,transform .18s;text-align:left;width:100%}
+      .card:hover{background:var(--card2);transform:translateY(-2px)}
+      .art{position:relative;border-radius:8px;overflow:hidden;aspect-ratio:1/1;background:var(--card2);margin-bottom:10px}
+      .art img{width:100%;height:100%;object-fit:cover;display:block}
+      .art .art-letter{position:absolute;inset:0;display:grid;place-items:center;font-size:2.6rem;font-weight:800;color:var(--faint);background:var(--card2)}
+      .art .play-fab{position:absolute;right:10px;bottom:10px;width:46px;height:46px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;opacity:0;transform:translateY(8px);transition:opacity .18s,transform .18s;box-shadow:0 8px 20px rgba(0,0,0,.45)}
+      .card:hover .play-fab,.art:hover .play-fab{opacity:1;transform:none}
+      .play-fab svg{width:22px;height:22px}
+      .card .t{font-weight:600;font-size:.93rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .card .s{color:var(--muted);font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .card.artist-card{text-align:center}
+      .card.artist-card .art{border-radius:50%;margin:2px auto 10px;width:78%}
+      .row-scroll{display:grid;grid-auto-flow:column;grid-auto-columns:180px;gap:16px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity}
+      .row-scroll>*{scroll-snap-align:start}
+      .collage{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px}
+      .collage img{width:100%;height:100%;object-fit:cover}
+      .collage .art-letter{font-size:1.4rem}
+
+      /* ---------- Track rows / tables ---------- */
+      .track-head,.track-row{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,.8fr) 52px 40px 40px;gap:12px;align-items:center;padding:0 12px}
+      .track-head{height:36px;color:var(--faint);font-size:.76rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid var(--line)}
+      .track-row{min-height:58px;border-radius:8px;cursor:pointer;transition:background .12s}
+      .track-row:hover{background:var(--card)}
+      .track-row.playing{background:var(--card)}
+      .track-row.playing .tr-title{color:var(--accent)}
+      .tr-num{color:var(--faint);font-size:.85rem;text-align:center;position:relative}
+      .tr-main{display:flex;align-items:center;gap:12px;min-width:0}
+      .tr-art{width:42px;height:42px;border-radius:6px;overflow:hidden;background:var(--card2);flex:0 0 auto;position:relative}
+      .tr-art img{width:100%;height:100%;object-fit:cover;display:block}
+      .tr-art .art-letter{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;color:var(--faint);font-size:1rem}
+      .tr-title{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .tr-sub{color:var(--muted);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .tr-cell{color:var(--muted);font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .tr-dur{color:var(--muted);font-size:.85rem;text-align:right;font-variant-numeric:tabular-nums}
+      .row-btn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--faint);opacity:0;transition:opacity .12s,color .12s,background .12s}
+      .track-row:hover .row-btn,.row-btn.faved,.row-btn:focus-visible{opacity:1}
+      .row-btn:hover{background:var(--hover);color:var(--text)}
+      .row-btn.faved{color:var(--gold)}
+      .row-btn svg{width:18px;height:18px}
+      .eq{display:none;align-items:flex-end;gap:2px;height:14px;justify-content:center}
+      .eq i{width:3px;background:var(--accent);border-radius:2px;animation:eq 0.9s ease-in-out infinite}
+      .eq i:nth-child(2){animation-delay:.25s}.eq i:nth-child(3){animation-delay:.5s}
+      @keyframes eq{0%,100%{height:5px}50%{height:14px}}
+      .playing .eq{display:flex}.playing .tr-num-n{display:none}
+      body.paused .eq i{animation-play-state:paused}
+
+      /* ---------- Album list view ---------- */
+      .alb-head,.alb-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 60px 60px 70px 90px 110px;gap:12px;align-items:center;padding:0 12px}
+      .alb-head{height:36px;color:var(--faint);font-size:.76rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid var(--line)}
+      .alb-row{min-height:64px;border-radius:8px;cursor:pointer}
+      .alb-row:hover{background:var(--card)}
+
+      /* ---------- Toolbar ---------- */
+      .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 20px}
+      .chip{padding:0 16px;height:38px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--muted);font-weight:500;font-size:.87rem;transition:all .15s}
+      .chip:hover{color:var(--text);border-color:var(--line2)}
+      .chip.active{background:var(--text);color:#0c0f14;border-color:var(--text);font-weight:600}
+      .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px;margin-left:auto}
+      .seg button{height:32px;padding:0 14px;border-radius:999px;color:var(--muted);font-size:.85rem;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+      .seg button svg{width:16px;height:16px}
+      .seg button.active{background:var(--card2);color:var(--text)}
+      .toolbar select{background:var(--card);border:1px solid var(--line);border-radius:999px;height:38px;padding:0 12px;color:var(--muted)}
+      .mini-search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 14px;height:38px}
+      .mini-search input{background:none;border:0;outline:none;width:150px}
+      .mini-search svg{width:16px;height:16px;color:var(--faint)}
+
+      /* ---------- Detail hero ---------- */
+      .detail-hero{display:flex;gap:26px;align-items:flex-end;padding:26px 0 8px;flex-wrap:wrap}
+      .detail-hero .hero-art{width:210px;height:210px;border-radius:var(--radius-lg);overflow:hidden;background:var(--card2);position:relative;flex:0 0 auto;box-shadow:0 18px 44px rgba(0,0,0,.5)}
+      .detail-hero .hero-art img{width:100%;height:100%;object-fit:cover;display:block}
+      .detail-hero .hero-art .art-letter{position:absolute;inset:0;display:grid;place-items:center;font-size:4rem;font-weight:800;color:var(--faint)}
+      .detail-hero .hero-art.round{border-radius:50%}
+      .hero-meta{min-width:0;flex:1}
+      .hero-kind{font-size:.75rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+      .hero-name{font-size:clamp(1.8rem,4.4vw,3rem);font-weight:800;letter-spacing:-.02em;line-height:1.12;margin:6px 0 8px;overflow-wrap:anywhere}
+      .hero-actions{display:flex;gap:10px;align-items:center;margin:20px 0 6px;flex-wrap:wrap}
+      .play-big{width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 10px 26px rgba(0,0,0,.4);transition:transform .12s}
+      .play-big:hover{transform:scale(1.05)}
+      .play-big svg{width:26px;height:26px}
+
+      /* ---------- Player ---------- */
+      #player{position:fixed;left:0;right:0;bottom:0;height:var(--player-h);background:#12161e;border-top:1px solid var(--line);z-index:60;display:flex;flex-direction:column}
+      #progressWrap{height:18px;display:flex;align-items:center;padding:0 14px;cursor:pointer;flex:0 0 auto}
+      #progressTrack{flex:1;height:4px;border-radius:4px;background:#2a3242;position:relative}
+      #progressFill{position:absolute;left:0;top:0;bottom:0;width:0%;border-radius:4px;background:var(--accent)}
+      #progressFill::after{content:"";position:absolute;right:-6px;top:50%;transform:translateY(-50%);width:12px;height:12px;border-radius:50%;background:var(--accent);opacity:0;transition:opacity .15s}
+      #progressWrap:hover #progressFill::after{opacity:1}
+      #playerMain{flex:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;padding:0 16px 8px;min-height:0}
+      .p-info{display:flex;align-items:center;gap:12px;min-width:0;cursor:pointer}
+      .p-art{width:54px;height:54px;border-radius:7px;overflow:hidden;background:var(--card2);flex:0 0 auto;position:relative}
+      .p-art img{width:100%;height:100%;object-fit:cover;display:block}
+      .p-art .art-letter{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;color:var(--faint)}
+      .p-title{font-weight:600;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .p-artist{color:var(--muted);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .p-controls{display:flex;align-items:center;gap:6px}
+      .p-btn{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--muted);transition:color .12s,background .12s}
+      .p-btn:hover{color:var(--text)}
+      .p-btn svg{width:22px;height:22px}
+      .p-btn.on{color:var(--accent)}
+      .p-btn.faved{color:var(--gold)}
+      .p-play{width:52px;height:52px;background:var(--text);color:#0c0f14}
+      .p-play:hover{background:#fff;color:#0c0f14}
+      .p-play svg{width:24px;height:24px}
+      .p-right{display:flex;align-items:center;gap:4px;justify-content:flex-end}
+      .p-time{font-size:.76rem;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+      .vol{display:flex;align-items:center;gap:6px}
+      .vol input[type=range]{width:92px;accent-color:var(--accent);height:36px}
+      input[type=range]{cursor:pointer}
+
+      /* ---------- Queue drawer ---------- */
+      #queueDrawer{position:fixed;top:0;right:0;bottom:var(--player-h);width:min(400px,94vw);background:var(--bg2);border-left:1px solid var(--line);z-index:55;display:none;flex-direction:column;box-shadow:-18px 0 44px rgba(0,0,0,.4)}
+      #queueDrawer.open{display:flex;animation:drawerIn .26s cubic-bezier(.32,.72,.28,1) both}
+      @keyframes drawerIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+      .drawer-head{display:flex;align-items:center;gap:10px;padding:18px 18px 12px;border-bottom:1px solid var(--line)}
+      .drawer-head h3{margin:0;font-size:1.05rem;flex:1}
+      #queueList{flex:1;overflow-y:auto;padding:10px}
+      .q-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:grab}
+      .q-item:hover{background:var(--card)}
+      .q-item.current{background:var(--card);border:1px solid var(--line2)}
+      .q-item.dragging{opacity:.4}
+      .q-item .tr-art{width:38px;height:38px}
+      .q-grip{color:var(--faint);flex:0 0 auto;display:grid;place-items:center}
+      .q-grip svg{width:16px;height:16px}
+
+      /* ---------- Full player ---------- */
+      #fullPlayer{position:fixed;inset:0;background:var(--bg);z-index:80;display:none;flex-direction:column;align-items:center;padding:26px 22px calc(26px + env(safe-area-inset-bottom));overflow-y:auto}
+      #fullPlayer.open{display:flex;animation:pageIn .25s ease both}
+      .fp-art{width:min(400px,78vw);aspect-ratio:1/1;border-radius:var(--radius-lg);overflow:hidden;background:var(--card2);position:relative;box-shadow:0 24px 60px rgba(0,0,0,.55);margin-top:12px}
+      .fp-art img{width:100%;height:100%;object-fit:cover;display:block}
+      .fp-art .art-letter{position:absolute;inset:0;display:grid;place-items:center;font-size:5rem;font-weight:800;color:var(--faint)}
+      .fp-meta{width:min(480px,92vw);text-align:center;margin-top:24px}
+      .fp-title{font-size:1.35rem;font-weight:700}
+      .fp-range{width:min(480px,92vw);margin-top:20px}
+      .fp-range input{width:100%;accent-color:var(--accent);height:36px}
+      .fp-times{display:flex;justify-content:space-between;width:min(480px,92vw);font-size:.78rem;color:var(--faint);font-variant-numeric:tabular-nums}
+      .fp-controls{display:flex;align-items:center;gap:14px;margin-top:10px}
+      .fp-controls .p-play{width:66px;height:66px}
+      .fp-controls .p-play svg{width:30px;height:30px}
+      .fp-controls .p-btn{width:50px;height:50px}
+      .fp-controls .p-btn svg{width:26px;height:26px}
+
+      /* ---------- Context menu / modal / toast ---------- */
+      #ctxMenu{position:fixed;z-index:120;background:var(--card2);border:1px solid var(--line2);border-radius:12px;padding:6px;min-width:218px;box-shadow:0 18px 44px rgba(0,0,0,.55);display:none}
+      #ctxMenu.open{display:block;animation:pageIn .13s ease both}
+      #ctxMenu button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border-radius:7px;font-size:.9rem;text-align:left;color:var(--text)}
+      #ctxMenu button:hover{background:var(--hover)}
+      #ctxMenu button svg{width:17px;height:17px;color:var(--muted)}
+      #ctxMenu .ctx-sep{height:1px;background:var(--line);margin:5px 8px}
+      #modalWrap{position:fixed;inset:0;background:rgba(5,7,10,.66);z-index:110;display:none;place-items:center;padding:18px}
+      #modalWrap.open{display:grid}
+      .modal{background:var(--bg2);border:1px solid var(--line2);border-radius:16px;width:min(440px,100%);padding:24px;max-height:82dvh;overflow-y:auto}
+      .modal h3{margin:0 0 6px;font-size:1.15rem}
+      .field{margin:14px 0}
+      .field label{display:block;font-size:.83rem;font-weight:600;color:var(--muted);margin-bottom:6px}
+      .field input,.field select{width:100%;background:var(--card);border:1px solid var(--line2);border-radius:9px;height:46px;padding:0 14px;outline:none}
+      .field input:focus{border-color:var(--accent)}
+      .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+      #toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--player-h) + 18px);z-index:130;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+      .toast{background:var(--card2);border:1px solid var(--line2);color:var(--text);padding:11px 18px;border-radius:999px;font-size:.88rem;font-weight:500;box-shadow:0 12px 30px rgba(0,0,0,.5);animation:toastIn .22s ease both;max-width:88vw;text-align:center}
+      @keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+      /* ---------- Connect / empty states ---------- */
+      .connect-card{max-width:520px;margin:5vh auto 0;background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:30px}
+      .connect-card h1{font-size:1.45rem;margin:0 0 6px;letter-spacing:-.01em}
+      .empty{border:1px dashed var(--line2);border-radius:var(--radius-lg);padding:30px;text-align:center;color:var(--muted);margin:16px 0}
+      .empty b{color:var(--text)}
+      .spin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--accent);animation:sp 0.8s linear infinite;margin:40px auto}
+      @keyframes sp{to{transform:rotate(360deg)}}
+      .kv{display:grid;grid-template-columns:170px 1fr;gap:8px 18px;font-size:.92rem;margin:14px 0}
+      .kv dt{color:var(--faint)} .kv dd{margin:0;overflow-wrap:anywhere}
+
+      /* ---------- Bottom nav (mobile) ---------- */
+      #bottomNav{display:none}
+      #menuBtn{display:none}
+      @media (max-width:1080px){
+        .alb-head,.alb-row{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 60px 70px}
+        .alb-hide{display:none}
+        .vol input[type=range]{width:64px}
+      }
+      @media (max-width:820px){
+        #app{height:calc(100dvh - 134px)}
+        #sidebar{position:fixed;left:0;top:0;bottom:0;width:var(--sidebar-w);box-shadow:20px 0 50px rgba(0,0,0,.5);display:none;padding-bottom:150px;z-index:70}
+        body.sb-open #sidebar{display:flex;animation:drawerIn .22s ease both}
+        #collapseBtn{display:none}
+        body.sb-open #sidebar .nav-label,body.sb-open #sidebar .nav-text,body.sb-open #sidebar .brand-text,body.sb-open #sidebar .pl-name{display:block}
+        #menuBtn{display:grid}
+        #adminLinkBtn{display:none}
+        #view{padding:6px 16px 30px}
+        #topbar{padding:0 12px}
+        #player{bottom:60px;height:74px}
+        #playerMain{grid-template-columns:minmax(0,1fr) auto;padding:0 10px 6px}
+        .p-art{width:44px;height:44px}
+        #pFav{display:none}
+        .p-right,.p-time-desk,.vol{display:none}
+        .p-controls .hide-m{display:none}
+        #bottomNav{display:flex;position:fixed;left:0;right:0;bottom:0;height:60px;background:#12161e;border-top:1px solid var(--line);z-index:65;padding-bottom:env(safe-area-inset-bottom)}
+        #bottomNav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--faint);font-size:.64rem;font-weight:500;min-height:48px}
+        #bottomNav button svg{width:21px;height:21px}
+        #bottomNav button.active{color:var(--accent)}
+        #queueDrawer{bottom:134px}
+        #toasts{bottom:150px}
+        .track-head{display:none}
+        .track-row{grid-template-columns:minmax(0,1fr) 40px 40px;min-height:60px}
+        .tr-hide-m{display:none}
+        .detail-hero .hero-art{width:160px;height:160px}
+        .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+        .row-scroll{grid-auto-columns:150px}
+      }
+
+      /* ============ THEME: ĐĨA THAN RETRO + AUDIOPHILE HI-RES ============ */
+      :root{
+        --bg:#16100b; --bg2:#20150d; --card:#281b10; --card2:#322214; --hover:#3d2a17;
+        --line:#43301b; --line2:#5a4023;
+        --text:#f4e8d4; --muted:#c9ae8c; --faint:#9a7f5e;
+        --accent:#d99a45; --accent-d:#b97a2e; --accent-ink:#241304;
+        --gold:#e8b54d; --red:#e07856; --green:#8fc97a;
+        --copper:#c47a3a; --brass:#d9a441; --wood:#2a1a0e;
+        --radius:12px; --radius-lg:16px;
+      }
+      body{background:
+        radial-gradient(1100px 520px at 78% -10%,rgba(217,154,69,.13),transparent 60%),
+        repeating-linear-gradient(93deg,rgba(255,214,150,.018) 0 3px,transparent 3px 9px),
+        linear-gradient(180deg,#1b120a,#130d08 55%,#100a06)}
+      ::-webkit-scrollbar-thumb{background:#4a3319;border-color:#16100b}
+      .greeting,.page-title,.hero-name,.connect-card h1,.fp-title,.section-head h2{font-family:"Lora",serif;letter-spacing:0}
+      .brand-text{font-family:"Lora",serif;font-size:1.12rem}
+      .brand-mark{background:radial-gradient(circle at 50% 50%,#e8b54d 0 18%,#171310 19% 58%,#2b2118 59% 72%,#0f0c0a 73%);color:#f4e8d4;border:1px solid var(--line2);border-radius:50%}
+      #sidebar{background:linear-gradient(180deg,#241609,#1c1108);border-right:1px solid var(--line)}
+      #topbar{background:rgba(24,15,8,.92)}
+      .card{background:linear-gradient(165deg,#2c1e11,#241708);border-color:var(--line)}
+      .card:hover{background:linear-gradient(165deg,#372613,#2b1c0d);border-color:var(--line2)}
+      .card .art{border:1px solid rgba(217,164,65,.22);box-shadow:0 10px 22px rgba(0,0,0,.45)}
+      .art .art-letter,.tr-art .art-letter,.hero-art .art-letter{background:radial-gradient(circle,#3a2812,#211507);color:var(--brass);font-family:"Lora",serif}
+      .chip.active{background:var(--brass);color:#241304;border-color:var(--brass)}
+      .btn-primary{background:linear-gradient(180deg,#e8b54d,#c98a32);color:#241304}
+      .btn-primary:hover{background:linear-gradient(180deg,#f2c468,#d99a45)}
+      .play-big,.art .play-fab{background:radial-gradient(circle at 35% 30%,#f2c468,#c47a3a);color:#241304}
+      .avatar{background:var(--copper);color:#fff7e8}
+      .track-row:hover,.track-row.playing{background:rgba(217,164,65,.07)}
+      .eq i{background:var(--brass)}
+      /* player bar: mặt gỗ + đĩa mini quay */
+      #player{background:linear-gradient(180deg,#2e1d0f,#201307);border-top:1px solid var(--line2);box-shadow:0 -14px 34px rgba(0,0,0,.45)}
+      #bottomNav{background:#201307;border-top:1px solid var(--line2)}
+      #progressTrack{background:#4a3319}
+      #progressFill{background:linear-gradient(90deg,var(--copper),var(--brass))}
+      #progressFill::after{background:var(--brass)}
+      .p-art{border-radius:50%;border:2px solid #0d0a08;box-shadow:0 0 0 1px var(--line2),inset 0 0 0 6px rgba(0,0,0,.55);animation:vinylSpin 3.6s linear infinite;animation-play-state:paused;overflow:hidden}
+      .p-art::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;background:#e8dcc4;transform:translate(-50%,-50%);box-shadow:0 0 0 2px rgba(0,0,0,.5);z-index:2}
+      body:not(.paused) .p-art{animation-play-state:running}
+      .p-play{background:radial-gradient(circle at 35% 30%,#f2c468,#c47a3a);color:#241304}
+      .p-play:hover{background:radial-gradient(circle at 35% 30%,#ffd98a,#d99a45);color:#241304}
+      .p-specs{font-family:"IBM Plex Mono",monospace;font-size:.68rem;color:var(--brass);letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      @keyframes vinylSpin{to{transform:rotate(360deg)}}
+      /* ---- Mâm đĩa than (full player) ---- */
+      #fullPlayer{background:radial-gradient(900px 560px at 50% -8%,rgba(217,154,69,.16),transparent 62%),linear-gradient(180deg,#1e130a,#120b06)}
+      .turntable{position:relative;width:min(440px,90vw);aspect-ratio:1/1;margin-top:14px;border-radius:24px;
+        background:repeating-linear-gradient(94deg,rgba(255,214,150,.05) 0 2px,transparent 2px 8px),linear-gradient(150deg,#4a2c14,#2c1a0a 55%,#211205);
+        border:1px solid #6b4a24;box-shadow:0 30px 70px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,220,160,.25)}
+      .platter{position:absolute;inset:20px;border-radius:50%;background:radial-gradient(circle,#3d3d3d,#1a1a1a 70%);box-shadow:inset 0 0 0 2px rgba(232,181,77,.35),0 14px 34px rgba(0,0,0,.55)}
+      .vinyl{position:absolute;inset:7px;border-radius:50%;
+        background:repeating-radial-gradient(circle at 50% 50%,#0c0b0b 0 2px,#1d1a18 2px 4px,#100f0e 4px 6px);
+        box-shadow:inset 0 0 44px rgba(0,0,0,.85);animation:vinylSpin 3.6s linear infinite;animation-play-state:paused}
+      .vinyl::before{content:"";position:absolute;inset:0;border-radius:50%;
+        background:conic-gradient(from 210deg,transparent 0deg,rgba(255,230,190,.13) 28deg,transparent 62deg,transparent 180deg,rgba(255,230,190,.09) 214deg,transparent 252deg)}
+      body:not(.paused) .vinyl{animation-play-state:running}
+      .turntable .fp-art{position:absolute;left:31%;top:31%;width:38%;height:38%;margin:0;border-radius:50%;overflow:hidden;
+        border:2px solid rgba(232,181,77,.65);box-shadow:0 0 0 5px rgba(0,0,0,.55);background:#3a2812}
+      .turntable .fp-art img{width:100%;height:100%;object-fit:cover;display:block}
+      .turntable .fp-art .art-letter{font-size:2.6rem}
+      .spindle{position:absolute;left:50%;top:50%;width:13px;height:13px;border-radius:50%;transform:translate(-50%,-50%);
+        background:radial-gradient(circle at 35% 30%,#ffe9b8,#b97a2e);box-shadow:0 1px 5px rgba(0,0,0,.7);z-index:3}
+      .tonearm{position:absolute;top:16px;right:22px;width:190px;height:210px;transform-origin:82% 12%;
+        transform:rotate(-7deg);transition:transform 1.1s cubic-bezier(.4,0,.2,1);pointer-events:none;z-index:4}
+      body:not(.paused) .tonearm{transform:rotate(21deg)}
+      .tonearm-base{position:absolute;top:2px;right:8px;width:52px;height:52px;border-radius:50%;
+        background:radial-gradient(circle at 35% 30%,#f0d49a,#8a5a22 68%,#5f3c14);box-shadow:0 6px 16px rgba(0,0,0,.55)}
+      .tonearm-arm{position:absolute;top:26px;right:31px;width:6px;height:168px;border-radius:4px;
+        background:linear-gradient(90deg,#8a8a8a,#e8e2d4 45%,#7a7a7a);box-shadow:2px 3px 7px rgba(0,0,0,.5)}
+      .tonearm-head{position:absolute;top:186px;right:20px;width:26px;height:34px;border-radius:5px;transform:rotate(18deg);
+        background:linear-gradient(160deg,#c47a3a,#7c4a18);box-shadow:0 5px 12px rgba(0,0,0,.55)}
+      .deck-badge{position:absolute;left:18px;bottom:14px;font-family:"IBM Plex Mono",monospace;font-size:.66rem;letter-spacing:.14em;
+        color:#f0d49a;border:1px solid rgba(232,181,77,.55);border-radius:999px;padding:4px 10px;background:rgba(20,12,4,.55)}
+      .deck-rpm{position:absolute;right:18px;bottom:14px;font-family:"IBM Plex Mono",monospace;font-size:.66rem;letter-spacing:.1em;color:#c9ae8c}
+      /* ---- Visualizer + panel Hi-Res ---- */
+      #vizCanvas{width:min(480px,92vw);height:64px;margin-top:16px;display:block}
+      .spec-panel{width:min(480px,92vw);margin-top:10px;background:linear-gradient(165deg,rgba(58,38,18,.85),rgba(32,20,9,.9));
+        border:1px solid var(--line2);border-radius:16px;padding:14px 16px 12px;box-shadow:inset 0 1px 0 rgba(255,220,160,.14)}
+      .spec-head{display:flex;align-items:center;gap:10px;font-family:"IBM Plex Mono",monospace;font-size:.72rem;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}
+      .spec-head .hires-badge{margin-left:auto;letter-spacing:.1em;color:#241304;background:linear-gradient(180deg,#f2c468,#c98a32);
+        border-radius:6px;padding:3px 9px;font-weight:600}
+      .spec-head .hires-badge.dim{background:#4a3319;color:#c9ae8c}
+      .spec-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px;margin:12px 0 2px}
+      .spec-grid dt{font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-family:"IBM Plex Mono",monospace}
+      .spec-grid dd{margin:2px 0 0;font-family:"IBM Plex Mono",monospace;font-size:.98rem;font-weight:600;color:#ffe9c4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+      .spec-grid dd small{font-size:.68rem;color:var(--muted);font-weight:400}
+      @media (max-width:520px){.spec-grid{grid-template-columns:repeat(2,1fr)}.tonearm{transform:rotate(-7deg) scale(.82)}body:not(.paused) .tonearm{transform:rotate(21deg) scale(.82)}}
+      /* ---- Connect hero + home deck strip ---- */
+      .connect-card{background:linear-gradient(165deg,#2c1c0e,#201307);border-color:var(--line2);max-width:620px}
+      .connect-hero{display:flex;gap:18px;align-items:center;margin-bottom:20px;flex-wrap:wrap}
+      .mini-vinyl{width:118px;height:118px;flex:0 0 auto;border-radius:50%;position:relative;display:grid;place-items:center;
+        background:repeating-radial-gradient(circle,#0c0b0b 0 2px,#211d1a 2px 4px,#100f0e 4px 6px);
+        box-shadow:0 16px 36px rgba(0,0,0,.55),inset 0 0 30px rgba(0,0,0,.8);animation:vinylSpin 7s linear infinite}
+      .mini-vinyl span{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#f2c468,#b97a2e);
+        color:#241304;font-family:"IBM Plex Mono",monospace;font-size:.62rem;font-weight:600;border:2px solid rgba(0,0,0,.4)}
+      .spec-chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+      .spec-chips span{font-family:"IBM Plex Mono",monospace;font-size:.68rem;letter-spacing:.08em;color:#f0d49a;border:1px solid var(--line2);border-radius:999px;padding:4px 10px}
+      .home-deck{display:flex;gap:16px;align-items:center;width:100%;text-align:left;margin:16px 0 4px;padding:16px 18px;border-radius:18px;cursor:pointer;
+        background:repeating-linear-gradient(94deg,rgba(255,214,150,.04) 0 2px,transparent 2px 8px),linear-gradient(140deg,#3d2712,#241407);
+        border:1px solid var(--line2);box-shadow:0 18px 40px rgba(0,0,0,.4)}
+      .home-deck .mini-vinyl{width:74px;height:74px}
+      .home-deck .mini-vinyl span{width:30px;height:30px;font-size:.5rem}
+      body.paused .home-deck .mini-vinyl{animation-play-state:paused}
+      .home-deck b{font-family:"Lora",serif;font-size:1.08rem;display:block}
+
+      /* ---- Export / self-test panel ---- */
+      .export-panel{margin-top:22px;border:1px solid var(--brass);border-radius:16px;padding:18px;background:linear-gradient(165deg,rgba(217,164,65,.14),rgba(32,20,9,.65))}
+      .export-panel.flash{box-shadow:0 0 0 3px rgba(232,181,77,.55)}
+      .export-panel h2{font-family:"Lora",serif;font-size:1.12rem;margin:0 0 6px}
+      .export-panel ol{margin:10px 0 14px;padding-left:20px;color:var(--muted)}
+      .export-panel ol li{margin:4px 0}
+      .probe-out{font-family:"IBM Plex Mono",monospace;font-size:.78rem;line-height:1.7;color:#ffe9c4;background:rgba(10,6,2,.55);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;white-space:pre-wrap;word-break:break-word;display:none}
+      .probe-out.show{display:block}
+      @media (prefers-reduced-motion:reduce){.vinyl,.p-art,.mini-vinyl{animation:none!important}.tonearm{transition:none}}
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar" aria-label="Điều hướng chính">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></div>
+          <div class="brand-text">Mâm Than<span>VINYL · HI-RES</span></div>
+        </div>
+        <nav id="sideNav"></nav>
+        <div class="sb-foot">
+          <div class="conn-chip"><span class="dot" id="connDot"></span><span id="connText">Chưa kết nối</span></div>
+        </div>
+      </aside>
+
+      <div id="mainWrap">
+        <header id="topbar">
+          <button class="icon-btn" id="menuBtn" aria-label="Mở menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+          <button class="icon-btn" id="collapseBtn" aria-label="Thu gọn thanh bên" title="Thu gọn / mở rộng thanh bên"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9.5 4v16"/></svg></button>
+          <div id="searchBox" role="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+            <input id="searchInput" type="search" placeholder="Tìm bài hát, nghệ sĩ, album, playlist…" aria-label="Tìm kiếm toàn thư viện" autocomplete="off" />
+          </div>
+          <div class="top-actions">
+            <button class="btn btn-ghost btn-sm" id="adminLinkBtn" title="Mở giao diện quản trị Navidrome gốc (quét nhạc, quản lý user)">Quản trị gốc</button>
+            <div class="avatar" id="userAvatar" title="Tài khoản">?</div>
+          </div>
+        </header>
+        <main id="view" tabindex="-1"><div class="view-inner" id="viewInner"></div></main>
+      </div>
+    </div>
+
+    <!-- ======= PLAYER ======= -->
+    <div id="player" aria-label="Trình phát nhạc">
+      <div id="progressWrap" role="slider" aria-label="Tiến trình bài hát" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+        <div id="progressTrack"><div id="progressFill"></div></div>
+      </div>
+      <div id="playerMain">
+        <div class="p-info" id="pInfo" title="Mở trình phát toàn màn hình">
+          <div class="p-art" id="pArt"><span class="art-letter">♪</span></div>
+          <div style="min-width:0">
+            <div class="p-title" id="pTitle">Chưa phát bài nào</div>
+            <div class="p-artist" id="pArtist">Chọn bài hát để nghe</div><div class="p-specs" id="pSpecs"></div>
+          </div>
+          <button class="icon-btn" id="pFav" aria-label="Yêu thích bài đang phát" title="Yêu thích"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4 1 4.4 2.6C13 6 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg></button>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+          <div class="p-controls">
+            <button class="p-btn hide-m" id="btnShuffle" aria-label="Phát ngẫu nhiên" title="Trộn bài"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+            <button class="p-btn" id="btnPrev" aria-label="Bài trước" title="Bài trước"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+            <button class="p-btn p-play" id="btnPlay" aria-label="Phát / tạm dừng" title="Phát / tạm dừng"><svg id="playIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+            <button class="p-btn" id="btnNext" aria-label="Bài tiếp" title="Bài tiếp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+            <button class="p-btn hide-m" id="btnRepeat" aria-label="Lặp lại" title="Lặp: tắt → tất cả → một bài"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
+          </div>
+          <div class="p-time p-time-desk"><span id="tCur">0:00</span> / <span id="tTot">0:00</span></div>
+        </div>
+        <div class="p-right">
+          <div class="vol">
+            <button class="p-btn" id="btnMute" aria-label="Tắt / bật tiếng" title="Âm lượng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+            <input type="range" id="volRange" min="0" max="1" step="0.01" value="0.85" aria-label="Âm lượng" />
+          </div>
+          <button class="p-btn" id="btnQueue" aria-label="Hàng đợi phát" title="Hàng đợi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M19 15v6M16 18h6"/></svg></button>
+          <button class="p-btn" id="btnFull" aria-label="Toàn màn hình" title="Trình phát toàn màn hình"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======= MOBILE BOTTOM NAV ======= -->
+    <nav id="bottomNav" aria-label="Điều hướng di động">
+      <button data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Trang chủ</button>
+      <button data-nav="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>Tìm kiếm</button>
+      <button data-nav="albums"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="12" r="3.4"/></svg>Thư viện</button>
+      <button data-nav="playlists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h13M4 12h13M4 18h8"/><path d="M18 15v6M15 18h6"/></svg>Playlist</button>
+      <button data-nav="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-3.6 4.5-5 8-5s6.5 1.4 8 5"/></svg>Cá nhân</button>
+    </nav>
+
+    <!-- ======= QUEUE DRAWER ======= -->
+    <aside id="queueDrawer" aria-label="Hàng đợi phát">
+      <div class="drawer-head">
+        <h3>Hàng đợi</h3>
+        <button class="btn btn-ghost btn-sm" id="queueClear">Xóa hết</button>
+        <button class="icon-btn" id="queueClose" aria-label="Đóng hàng đợi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div id="queueList"></div>
+    </aside>
+
+    <!-- ======= FULL PLAYER ======= -->
+    <div id="fullPlayer" role="dialog" aria-label="Trình phát toàn màn hình">
+      <div style="width:min(480px,94vw);display:flex;align-items:center">
+        <button class="icon-btn" id="fpClose" aria-label="Thu nhỏ trình phát"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div style="flex:1;text-align:center" class="small muted">ĐANG PHÁT</div>
+        <button class="icon-btn" id="fpQueue" aria-label="Mở hàng đợi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+      </div>
+      <div class="turntable" aria-label="Mâm đĩa than">
+        <div class="platter"><div class="vinyl"><div class="fp-art" id="fpArt"><span class="art-letter">♪</span></div><div class="spindle"></div></div></div>
+        <div class="tonearm" aria-hidden="true"><div class="tonearm-base"></div><div class="tonearm-arm"></div><div class="tonearm-head"></div></div>
+        <div class="deck-badge" id="deckBadge">VINYL DECK</div><div class="deck-rpm">33⅓ RPM</div>
+      </div>
+      <div class="fp-meta">
+        <div class="fp-title" id="fpTitle">—</div>
+        <div class="muted" id="fpArtist">—</div>
+        <div class="faint small" id="fpAlbum"></div>
+      </div>
+      <canvas id="vizCanvas" width="560" height="72" aria-label="Sóng nhạc" role="img"></canvas>
+      <section class="spec-panel" aria-label="Thông số Hi-Res của bài đang phát">
+        <div class="spec-head"><span>Thông số Hi-Res</span><span class="hires-badge dim" id="hiresBadge">CHƯA PHÁT</span></div>
+        <dl class="spec-grid">
+          <div><dt>Định dạng</dt><dd id="specFormat">—</dd></div>
+          <div><dt>Bitrate</dt><dd id="specBitrate">—</dd></div>
+          <div><dt>Sample rate</dt><dd id="specSample">—</dd></div>
+          <div><dt>Bit depth</dt><dd id="specDepth">—</dd></div>
+          <div><dt>Kênh</dt><dd id="specChannels">—</dd></div>
+          <div><dt>Dung lượng</dt><dd id="specSize">—</dd></div>
+        </dl>
+      </section>
+      <div class="fp-range"><input type="range" id="fpRange" min="0" max="1000" value="0" aria-label="Tiến trình" /></div>
+      <div class="fp-times"><span id="fpCur">0:00</span><span id="fpTot">0:00</span></div>
+      <div class="fp-controls">
+        <button class="p-btn" id="fpShuffle" aria-label="Trộn bài"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+        <button class="p-btn" id="fpPrev" aria-label="Bài trước"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+        <button class="p-btn p-play" id="fpPlay" aria-label="Phát / tạm dừng"><svg id="fpPlayIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+        <button class="p-btn" id="fpNext" aria-label="Bài tiếp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+        <button class="p-btn" id="fpRepeat" aria-label="Lặp lại"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="p-btn" id="fpFav" aria-label="Yêu thích"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4 1 4.4 2.6C13 6 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg></button>
+      </div>
+    </div>
+
+    <div id="ctxMenu" role="menu"></div>
+    <div id="modalWrap"><div class="modal" id="modalBox" role="dialog" aria-modal="true"></div></div>
+    <div id="toasts" aria-live="polite"></div>
+    <audio id="audio" preload="metadata"></audio>
+
+    <script>
+/* ================= MD5 (for Subsonic token auth) ================= */
+function md5cycle(x,k){function cm(q,a,b,x,s,t){a=((a+q+x+t)|0);return(((a<<s)|(a>>>(32-s)))+b)|0}
+function ff(a,b,c,d,x,s,t){return cm((b&c)|(~b&d),a,b,x,s,t)}
+function gg(a,b,c,d,x,s,t){return cm((b&d)|(c&~d),a,b,x,s,t)}
+function hh(a,b,c,d,x,s,t){return cm(b^c^d,a,b,x,s,t)}
+function ii(a,b,c,d,x,s,t){return cm(c^(b|~d),a,b,x,s,t)}
+var a=x[0],b=x[1],c=x[2],d=x[3];
+a=ff(a,b,c,d,k[0],7,-680876936);d=ff(d,a,b,c,k[1],12,-389564586);c=ff(c,d,a,b,k[2],17,606105819);b=ff(b,c,d,a,k[3],22,-1044525330);
+a=ff(a,b,c,d,k[4],7,-176418897);d=ff(d,a,b,c,k[5],12,1200080426);c=ff(c,d,a,b,k[6],17,-1473231341);b=ff(b,c,d,a,k[7],22,-45705983);
+a=ff(a,b,c,d,k[8],7,1770035416);d=ff(d,a,b,c,k[9],12,-1958414417);c=ff(c,d,a,b,k[10],17,-42063);b=ff(b,c,d,a,k[11],22,-1990404162);
+a=ff(a,b,c,d,k[12],7,1804603682);d=ff(d,a,b,c,k[13],12,-40341101);c=ff(c,d,a,b,k[14],17,-1502002290);b=ff(b,c,d,a,k[15],22,1236535329);
+a=gg(a,b,c,d,k[1],5,-165796510);d=gg(d,a,b,c,k[6],9,-1069501632);c=gg(c,d,a,b,k[11],14,643717713);b=gg(b,c,d,a,k[0],20,-373897302);
+a=gg(a,b,c,d,k[5],5,-701558691);d=gg(d,a,b,c,k[10],9,38016083);c=gg(c,d,a,b,k[15],14,-660478335);b=gg(b,c,d,a,k[4],20,-405537848);
+a=gg(a,b,c,d,k[9],5,568446438);d=gg(d,a,b,c,k[14],9,-1019803690);c=gg(c,d,a,b,k[3],14,-187363961);b=gg(b,c,d,a,k[8],20,1163531501);
+a=gg(a,b,c,d,k[13],5,-1444681467);d=gg(d,a,b,c,k[2],9,-51403784);c=gg(c,d,a,b,k[7],14,1735328473);b=gg(b,c,d,a,k[12],20,-1926607734);
+a=hh(a,b,c,d,k[5],4,-378558);d=hh(d,a,b,c,k[8],11,-2022574463);c=hh(c,d,a,b,k[11],16,1839030562);b=hh(b,c,d,a,k[14],23,-35309556);
+a=hh(a,b,c,d,k[1],4,-1530992060);d=hh(d,a,b,c,k[4],11,1272893353);c=hh(c,d,a,b,k[7],16,-155497632);b=hh(b,c,d,a,k[10],23,-1094730640);
+a=hh(a,b,c,d,k[13],4,681279174);d=hh(d,a,b,c,k[0],11,-358537222);c=hh(c,d,a,b,k[3],16,-722521979);b=hh(b,c,d,a,k[6],23,76029189);
+a=hh(a,b,c,d,k[9],4,-640364487);d=hh(d,a,b,c,k[12],11,-421815835);c=hh(c,d,a,b,k[15],16,530742520);b=hh(b,c,d,a,k[2],23,-995338651);
+a=ii(a,b,c,d,k[0],6,-198630844);d=ii(d,a,b,c,k[7],10,1126891415);c=ii(c,d,a,b,k[14],15,-1416354905);b=ii(b,c,d,a,k[5],21,-57434055);
+a=ii(a,b,c,d,k[12],6,1700485571);d=ii(d,a,b,c,k[3],10,-1894986606);c=ii(c,d,a,b,k[10],15,-1051523);b=ii(b,c,d,a,k[1],21,-2054922799);
+a=ii(a,b,c,d,k[8],6,1873313359);d=ii(d,a,b,c,k[15],10,-30611744);c=ii(c,d,a,b,k[6],15,-1560198380);b=ii(b,c,d,a,k[13],21,1309151649);
+a=ii(a,b,c,d,k[4],6,-145523070);d=ii(d,a,b,c,k[11],10,-1120210379);c=ii(c,d,a,b,k[2],15,718787259);b=ii(b,c,d,a,k[9],21,-343485551);
+x[0]=(x[0]+a)|0;x[1]=(x[1]+b)|0;x[2]=(x[2]+c)|0;x[3]=(x[3]+d)|0}
+function md51(s){var txt="";var n=s.length,state=[1732584193,-271733879,-1732584194,271733878],i;
+for(i=64;i<=n;i+=64){md5cycle(state,md5blk(s.substring(i-64,i)))}
+s=s.substring(i-64);var tail=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+for(i=0;i<s.length;i++)tail[i>>2]|=s.charCodeAt(i)<<((i%4)<<3);
+tail[i>>2]|=0x80<<((i%4)<<3);if(i>55){md5cycle(state,tail);tail=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}
+tail[14]=n*8;md5cycle(state,tail);return state}
+function md5blk(s){var md5blks=[];for(var i=0;i<64;i+=4){md5blks[i>>2]=s.charCodeAt(i)+(s.charCodeAt(i+1)<<8)+(s.charCodeAt(i+2)<<16)+(s.charCodeAt(i+3)<<24)}return md5blks}
+function rhex(n){var s="",j;for(j=0;j<4;j++)s+=("0"+((n>>(j*8+4))&0x0F).toString(16)).slice(-1)+("0"+((n>>(j*8))&0x0F).toString(16)).slice(-1);return s}
+function md5Hex(x){for(var i=0;i<x.length;i++)x[i]=rhex(x[i]);return x.join("")}
+function md5(s){return md5Hex(md51(unescape(encodeURIComponent(s))))}
+
+/* ================= STATE ================= */
+var DEFAULT_SERVER = "https://nhac.tail4e6d3a.ts.net";
+var S = { server:"", user:"", token:"", salt:"", passEnc:"", authMode:"token", connected:false };
+var state = {
+  view:"home", param:null,
+  queue:[], qIndex:-1, current:null,
+  shuffle:false, repeat:0, /* 0 off, 1 all, 2 one */
+  starredSongs:{}, starredAlbums:{}, starredArtists:{},
+  playlists:[], history:[],
+  albumFilter:"all", albumView:"grid", albumSort:"name", albumQuery:"",
+  songsCache:[]
+};
+var audio = document.getElementById("audio");
+audio.volume = 0.85;
+
+/* ================= HELPERS ================= */
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function fmtDur(sec){sec=Math.max(0,Math.round(sec||0));var m=Math.floor(sec/60),s=sec%60;return m+":"+(s<10?"0":"")+s}
+function fmtDurLong(sec){sec=Math.round(sec||0);var h=Math.floor(sec/3600),m=Math.round((sec%3600)/60);return h>0?(h+" giờ "+m+" phút"):(m+" phút")}
+function asArray(x){if(!x)return[];return Array.isArray(x)?x:[x]}
+function toast(msg){var t=document.createElement("div");t.className="toast";t.textContent=msg;$("toasts").appendChild(t);setTimeout(function(){t.style.opacity="0";t.style.transition="opacity .3s";setTimeout(function(){t.remove()},320)},2400)}
+function greeting(){var h=new Date().getHours();if(h<5)return"Chúc anh ngủ ngon";if(h<11)return"Chào buổi sáng";if(h<13)return"Chào buổi trưa";if(h<18)return"Chào buổi chiều";return"Chào buổi tối"}
+var ICONS = {
+  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg>',
+  compass:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z" fill="currentColor" stroke="none"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+  heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4 1 4.4 2.6C13 6 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg>',
+  heartFill:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4 1 4.4 2.6C13 6 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg>',
+  music:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l12-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="18.5" cy="16" r="2.5"/></svg>',
+  disc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>',
+  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+  tag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none"/></svg>',
+  list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
+  shuffle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
+  radio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.8 4.8a10.4 10.4 0 0 0 0 14.4M19.2 4.8a10.4 10.4 0 0 1 0 14.4"/></svg>',
+  share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="12" r="2.5"/><circle cx="17.5" cy="5.5" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="m8.2 10.8 7-4M8.2 13.2l7 4"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.14-1.4l2-1.55-2-3.46-2.36.95A7 7 0 0 0 14.1 5.1L13.72 2.6h-3.44L9.9 5.1a7 7 0 0 0-2.4 1.44l-2.36-.95-2 3.46 2 1.55a7 7 0 0 0 0 2.8l-2 1.55 2 3.46 2.36-.95a7 7 0 0 0 2.4 1.44l.38 2.5h3.44l.38-2.5a7 7 0 0 0 2.4-1.44l2.36.95 2-3.46-2-1.55c.1-.45.14-.92.14-1.4z"/></svg>',
+  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  dots:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>',
+  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>',
+  rows:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
+  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  queue:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M19 15v6M16 18h6"/></svg>',
+  next:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5v14l8-7z" fill="currentColor" stroke="none"/><path d="M13 5v14l8-7z" fill="currentColor" stroke="none" opacity=".55"/></svg>',
+  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  grip:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>'
+};
+
+/* ================= SUBSONIC API ================= */
+function authQS(){
+  var base="u="+encodeURIComponent(S.user);
+  if(S.authMode==="password"&&S.passEnc) base+="&p=enc:"+S.passEnc;
+  else base+="&t="+S.token+"&s="+S.salt;
+  return base+"&v=1.16.1&c=NavidromeWebPlayer&f=json";
+}
+function apiUrl(ep,params){var qs=authQS();if(params){for(var k in params){if(params[k]!=null)qs+="&"+k+"="+encodeURIComponent(params[k])}}return S.server+"/rest/"+ep+".view?"+qs}
+function parseSubsonic(j){
+  var res=j&&j["subsonic-response"];
+  if(!res){var e0=new Error("Phản hồi không đúng định dạng Subsonic");e0.kind="format";throw e0}
+  if(res.status!=="ok"){
+    var e=res.error||{};
+    var err=new Error(e.message||"API báo lỗi");
+    err.code=e.code; err.kind="api";
+    throw err;
+  }
+  return res;
+}
+var jsonpSeq=0;
+function apiJSONP(ep,params){
+  /* Đường dự phòng: một số trình duyệt/khung nhúng chặn fetch ra ngoài nhưng vẫn tải được script. */
+  return new Promise(function(resolve,reject){
+    var cb="__ndCb"+(++jsonpSeq)+"_"+Date.now();
+    var script=document.createElement("script");
+    var done=false;
+    var timer=setTimeout(function(){finish(new Error("Máy chủ không phản hồi (quá 15 giây)"))},15000);
+    function finish(err,val){
+      if(done)return; done=true; clearTimeout(timer);
+      try{delete window[cb]}catch(e){window[cb]=undefined}
+      if(script.parentNode)script.parentNode.removeChild(script);
+      if(err){err.kind=err.kind||"network";reject(err)}else resolve(val);
+    }
+    window[cb]=function(j){try{finish(null,parseSubsonic(j))}catch(e){finish(e)}};
+    script.onerror=function(){finish(new Error("Không tới được máy chủ nhạc"))};
+    script.src=apiUrl(ep,params).replace("f=json","f=jsonp")+"&callback="+cb;
+    document.head.appendChild(script);
+  });
+}
+function api(ep,params){
+  var ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){ctrl.abort()},15000):null;
+  return fetch(apiUrl(ep,params),ctrl?{signal:ctrl.signal}:undefined).then(function(r){
+    if(timer)clearTimeout(timer);
+    if(!r.ok){var e=new Error("Máy chủ trả lỗi HTTP "+r.status);e.kind="http";e.status=r.status;throw e}
+    return r.json();
+  }).then(parseSubsonic).catch(function(err){
+    if(timer)clearTimeout(timer);
+    if(err&&(err.kind==="api"||err.kind==="http"||err.kind==="format"))throw err;
+    /* fetch bị chặn/mất mạng: thử lại bằng JSONP trước khi báo lỗi */
+    return apiJSONP(ep,params);
+  });
+}
+function coverUrl(id,size){if(!id)return"";return apiUrl("getCoverArt",{id:id,size:size||300})}
+function streamUrl(id){return apiUrl("stream",{id:id})}
+function artHTML(id,title,cls){var letter=esc((title||"♪").trim().charAt(0).toUpperCase()||"♪");
+  return '<span class="art-letter">'+letter+'</span>'+(id?'<img loading="lazy" alt="" src="'+coverUrl(id,300)+'" onerror="this.remove()">':"")}
+function setArt(el,id,title){if(!el)return;el.innerHTML=artHTML(id,title)}
+
+/* ================= NAV ================= */
+var NAV = [
+  {label:"Trang chính"},
+  {view:"home",text:"Trang chủ",icon:"home"},
+  {view:"discover",text:"Khám phá",icon:"compass"},
+  {view:"recent",text:"Nghe gần đây",icon:"clock"},
+  {view:"favourites",text:"Yêu thích",icon:"heart"},
+  {label:"Thư viện"},
+  {view:"songs",text:"Bài hát",icon:"music"},
+  {view:"albums",text:"Album",icon:"disc"},
+  {view:"artists",text:"Nghệ sĩ",icon:"mic"},
+  {view:"genres",text:"Thể loại",icon:"tag"},
+  {label:"Playlist",playlists:true},
+  {label:"Khác"},
+  {view:"random",text:"Ngẫu nhiên",icon:"shuffle"},
+  {view:"radios",text:"Radio",icon:"radio"},
+  {view:"shares",text:"Chia sẻ",icon:"share"},
+  {label:"Hệ thống"},
+  {view:"settings",text:"Kết nối & Cài đặt",icon:"gear"}
+];
+function buildNav(){
+  var html="";
+  NAV.forEach(function(n){
+    if(n.label && !n.playlists){html+='<div class="nav-label">'+esc(n.label)+'</div>';return}
+    if(n.playlists){
+      html+='<div class="nav-label">Playlist</div>';
+      html+='<button class="nav-item" data-nav="playlists">'+ICONS.list+'<span class="nav-text">Tất cả playlist</span></button>';
+      state.playlists.slice(0,8).forEach(function(p){
+        html+='<button class="nav-item" data-nav="playlist" data-id="'+esc(p.id)+'">'+ICONS.music+'<span class="pl-name">'+esc(p.name)+'</span></button>';
+      });
+      html+='<button class="nav-item" id="navCreatePl">'+ICONS.plus+'<span class="nav-text">Tạo playlist</span></button>';
+      return;
+    }
+    html+='<button class="nav-item" data-nav="'+n.view+'">'+ICONS[n.icon]+'<span class="nav-text">'+esc(n.text)+'</span></button>';
+  });
+  $("sideNav").innerHTML=html;
+  $("sideNav").querySelectorAll("[data-nav]").forEach(function(b){
+    b.addEventListener("click",function(){navigate(b.getAttribute("data-nav"),b.getAttribute("data-id")||null)});
+  });
+  var cp=$("navCreatePl"); if(cp)cp.addEventListener("click",createPlaylistPrompt);
+  markActiveNav();
+}
+function markActiveNav(){
+  document.querySelectorAll("#sideNav .nav-item").forEach(function(b){
+    var v=b.getAttribute("data-nav");
+    var on = v===state.view && !b.getAttribute("data-id");
+    if(state.view==="playlist" && v==="playlist" && b.getAttribute("data-id")===state.param) on=true;
+    b.classList.toggle("active",!!on);
+  });
+  document.querySelectorAll("#bottomNav button").forEach(function(b){
+    var v=b.getAttribute("data-nav");
+    b.classList.toggle("active", v===state.view || (v==="search"&&state.view==="search") || (v==="albums"&&(state.view==="artists"||state.view==="songs"||state.view==="genres")));
+  });
+}
+function navigate(view,param){
+  state.view=view; state.param=param||null;
+  document.body.classList.remove("sb-open");
+  markActiveNav();
+  var vi=$("viewInner"); vi.className="view-inner page-anim";
+  $("view").scrollTop=0;
+  if(!S.connected && view!=="settings"){renderConnect();return}
+  var routes={home:renderHome,discover:renderDiscover,recent:renderRecent,favourites:renderFavourites,
+    songs:renderSongs,albums:renderAlbums,artists:renderArtists,artist:renderArtist,album:renderAlbum,
+    genres:renderGenres,genre:renderGenre,playlists:renderPlaylists,playlist:renderPlaylist,
+    random:renderRandom,radios:renderRadios,shares:renderShares,search:renderSearchView,settings:renderSettings};
+  (routes[view]||renderHome)(param);
+}
+function loading(){$("viewInner").innerHTML='<div class="spin" role="status" aria-label="Đang tải"></div>'}
+function errBox(msg){return '<div class="empty"><b>Không tải được dữ liệu.</b><br>'+esc(msg)+'<br><br><button class="btn btn-ghost btn-sm" onclick="location.reload()">Tải lại trang</button></div>'}
+function emptyLib(extra){return '<div class="empty"><b>Thư viện đang trống.</b><br>Navidrome chưa có bài hát nào trong mục này. Hãy thêm nhạc vào thư mục nhạc rồi quét lại (Scan) trong trang quản trị gốc — giao diện này sẽ tự thấy nhạc, không cần làm gì thêm.'+(extra||"")+'</div>'}
+
+/* ================= SHARED RENDER PIECES ================= */
+function isFavSong(id){return !!state.starredSongs[id]}
+function trackRow(song,i,listCtx){
+  var playing = state.current && state.current.id===song.id;
+  return '<div class="track-row'+(playing?" playing":"")+'" data-song="'+esc(song.id)+'" role="button" tabindex="0" aria-label="Phát '+esc(song.title)+'">'
+    +'<div class="tr-num"><span class="tr-num-n">'+(i+1)+'</span><span class="eq"><i></i><i></i><i></i></span></div>'
+    +'<div class="tr-main"><div class="tr-art">'+artHTML(song.coverArt||song.albumId,song.title)+'</div>'
+    +'<div style="min-width:0"><div class="tr-title">'+esc(song.title)+'</div><div class="tr-sub">'+esc(song.artist||"")+'</div></div></div>'
+    +'<div class="tr-cell tr-hide-m">'+esc(song.album||"")+'</div>'
+    +'<div class="tr-dur">'+fmtDur(song.duration)+'</div>'
+    +'<button class="row-btn fav-btn'+(isFavSong(song.id)?" faved":"")+'" data-fav="'+esc(song.id)+'" aria-label="Yêu thích" title="Yêu thích">'+(isFavSong(song.id)?ICONS.heartFill:ICONS.heart)+'</button>'
+    +'<button class="row-btn" data-menu="'+esc(song.id)+'" aria-label="Tùy chọn khác" title="Tùy chọn">'+ICONS.dots+'</button>'
+    +'</div>';
+}
+function trackListHTML(songs){
+  if(!songs.length)return"";
+  return '<div class="track-head"><div></div><div>Bài hát</div><div class="tr-hide-m">Album</div><div style="text-align:right">Thời lượng</div><div></div><div></div></div>'
+    + songs.map(function(s,i){return trackRow(s,i)}).join("");
+}
+function bindTrackList(container,songs){
+  container.querySelectorAll(".track-row").forEach(function(row){
+    var id=row.getAttribute("data-song");
+    var idx=songs.findIndex(function(s){return s.id===id});
+    row.addEventListener("click",function(e){
+      if(e.target.closest("button"))return;
+      playSongs(songs,idx);
+    });
+    row.addEventListener("keydown",function(e){if(e.key==="Enter")playSongs(songs,idx)});
+  });
+  container.querySelectorAll("[data-fav]").forEach(function(b){
+    b.addEventListener("click",function(e){e.stopPropagation();toggleStarSong(b.getAttribute("data-fav"),b)});
+  });
+  container.querySelectorAll("[data-menu]").forEach(function(b){
+    b.addEventListener("click",function(e){e.stopPropagation();var s=songs.find(function(x){return x.id===b.getAttribute("data-menu")});if(s)openSongMenu(s,e.clientX,e.clientY)});
+  });
+}
+function albumCard(a){
+  var fav=!!state.starredAlbums[a.id];
+  return '<button class="card" data-album="'+esc(a.id)+'">'
+    +'<div class="art">'+artHTML(a.coverArt||a.id,a.name)+'<span class="play-fab" data-playalbum="'+esc(a.id)+'" role="button" aria-label="Phát album">'+ICONS.play+'</span></div>'
+    +'<div class="t">'+esc(a.name)+'</div><div class="s">'+esc(a.artist||"")+'</div>'
+    +'<div class="s faint">'+(a.year?a.year+" · ":"")+(a.songCount?a.songCount+" bài":"")+(fav?' · <span style="color:var(--gold)">★ yêu thích</span>':"")+'</div></button>';
+}
+function bindAlbumCards(container){
+  container.querySelectorAll("[data-album]").forEach(function(c){
+    c.addEventListener("click",function(e){
+      var pf=e.target.closest("[data-playalbum]");
+      if(pf){e.stopPropagation();playAlbum(c.getAttribute("data-album"),false);return}
+      navigate("album",c.getAttribute("data-album"));
+    });
+  });
+}
+function artistCard(a){
+  return '<button class="card artist-card" data-artist="'+esc(a.id)+'">'
+    +'<div class="art">'+artHTML(a.artistImageUrl?null:(a.coverArt||a.id),a.name)+'</div>'
+    +'<div class="t">'+esc(a.name)+'</div><div class="s">'+(a.albumCount?a.albumCount+" album":"Nghệ sĩ")+'</div></button>';
+}
+function playlistCard(p){
+  return '<button class="card" data-playlist="'+esc(p.id)+'">'
+    +'<div class="art"><span class="art-letter">'+esc((p.name||"P").charAt(0).toUpperCase())+'</span>'
+    +(p.coverArt?'<img loading="lazy" alt="" src="'+coverUrl(p.coverArt,300)+'" onerror="this.remove()">':"")
+    +'<span class="play-fab" data-playpl="'+esc(p.id)+'" role="button" aria-label="Phát playlist">'+ICONS.play+'</span></div>'
+    +'<div class="t">'+esc(p.name)+'</div><div class="s">'+(p.songCount||0)+' bài · '+fmtDurLong(p.duration||0)+'</div></button>';
+}
+
+
+/* ================= STANDALONE EXPORT + CONNECTION SELF-TEST =================
+   Khung nhúng của Muse chặn fetch/script gọi ra domain ngoài (CSP), nên trong
+   khung này trang không tới được máy nhạc dù server sống và CORS mở.
+   Đường vòng thật: xuất chính trang này thành 1 file HTML chạy ngoài trình
+   duyệt (file:// hoặc host bất kỳ) — ở đó fetch/JSONP/audio gọi thẳng Funnel. */
+function isStandaloneFile(){return location.protocol==="file:"}
+function downloadStandalone(){
+  var clone=document.documentElement.cloneNode(true);
+  clone.querySelectorAll("input").forEach(function(i){i.removeAttribute("value")});
+  var t=clone.querySelector("#toasts"); if(t)t.innerHTML="";
+  var html="<!doctype html>\n"+clone.outerHTML;
+  var blob=new Blob([html],{type:"text/html;charset=utf-8"});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  a.href=url; a.download="mam-than-hi-res.html";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url)},4000);
+  toast("Đã tải mam-than-hi-res.html — mở file đó bằng Chrome/Edge rồi đăng nhập ở đó");
+}
+function probeConnection(server,outEl){
+  /* Ping thử KHÔNG dùng mật khẩu thật: Navidrome trả code 40 = đã tới được máy nhạc. */
+  var base=server+"/rest/ping.view?u=kiemtra&t=00000000000000000000000000000000&s=kiemtra&v=1.16.1&c=MamThanKiemTra";
+  var lines=["Kiểm tra đường nối tới "+server+" …"];
+  var fetchOk=false,jsonpOk=false;
+  function show(){outEl.textContent=lines.join("\n");outEl.classList.add("show")}
+  show();
+  var t0=Date.now();
+  var fetchPart;
+  try{
+    fetchPart=fetch(base+"&f=json").then(function(r){return r.json()}).then(function(j){
+      var res=j["subsonic-response"]||{}; fetchOk=true;
+      lines.push("• fetch: TỚI ĐƯỢC máy nhạc ("+(Date.now()-t0)+"ms, Navidrome "+(res.serverVersion||"")+" trả code "+((res.error||{}).code||"?")+" cho ping thử — đúng như mong đợi). Đăng nhập ở form trên sẽ vào được.");
+    }).catch(function(e){
+      lines.push("• fetch: BỊ CHẶN/không tới được ("+(e.message||e)+").");
+    });
+  }catch(e){lines.push("• fetch: BỊ CHẶN ngay khi gọi ("+e.message+").");fetchPart=Promise.resolve()}
+  return fetchPart.then(function(){
+    show();
+    return new Promise(function(resolve){
+      var cb="__ndProbe"+Date.now();
+      var script=document.createElement("script");
+      var done=false;
+      var timer=setTimeout(function(){finish("quá 10 giây không phản hồi")},10000);
+      function finish(err,j){
+        if(done)return;done=true;clearTimeout(timer);
+        try{delete window[cb]}catch(e){window[cb]=undefined}
+        if(script.parentNode)script.parentNode.removeChild(script);
+        if(err)lines.push("• script (JSONP): BỊ CHẶN/không tới được ("+err+").");
+        else{var res=(j||{})["subsonic-response"]||{};jsonpOk=true;lines.push("• script (JSONP): TỚI ĐƯỢC máy nhạc (code "+((res.error||{}).code||"?")+" cho ping thử).")}
+        show();resolve();
+      }
+      window[cb]=function(j){finish(null,j)};
+      script.onerror=function(){finish("script bị chặn tải")};
+      script.src=base+"&f=jsonp&callback="+cb;
+      document.head.appendChild(script);
+    });
+  }).then(function(){
+    lines.push((fetchOk||jsonpOk)
+      ?"→ Đường nối thông qua "+(fetchOk&&jsonpOk?"cả fetch lẫn script":fetchOk?"fetch":"script (JSONP)")+". Anh đăng nhập ở form trên."
+      :"→ Cả fetch lẫn script đều bị chặn: khung ứng dụng đang chặn trang gọi ra máy nhạc. Anh tải file HTML ở nút trên, mở ngoài trình duyệt là đăng nhập nghe được ngay.");
+    show();
+  });
+}
+
+/* ================= CONNECT ================= */
+function renderConnect(){
+  $("viewInner").innerHTML =
+   '<div class="connect-card"><div class="connect-hero"><div class="mini-vinyl" aria-hidden="true"><span>33⅓</span></div><div style="flex:1;min-width:220px"><div class="hero-kind">Đĩa than retro · Audiophile Hi-Res</div><h1 style="margin-top:4px">Mâm than của anh</h1><div class="spec-chips"><span>ĐĨA QUAY + CẦN KIM</span><span>FLAC / HI-RES SPECS</span><span>SÓNG NHẠC</span></div></div></div>'
+  +'<p class="muted" style="margin:0">Đăng nhập bằng tài khoản Navidrome của anh — nhạc phát thẳng từ máy chứa nhạc qua link Funnel, bìa album làm nhãn đĩa, thông số Hi-Res (định dạng, bitrate, sample rate, bit depth) hiện ngay trên mâm. Mật khẩu không lưu, chỉ giữ trong phiên mở trang này.</p>'
+  +'<form id="connForm" novalidate><div class="field"><label for="cfServer">Địa chỉ server Navidrome</label><input id="cfServer" type="text" inputmode="url" autocomplete="url" autocapitalize="none" autocorrect="off" spellcheck="false" value="'+esc(S.server||DEFAULT_SERVER)+'" required></div>'
+  +'<div class="field"><label for="cfUser">Tên đăng nhập Navidrome</label><input id="cfUser" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Ví dụ: admin" value="'+esc(S.user)+'" required>'
+  +'<div class="hint">Tên user anh tạo trong Navidrome — không phải email hay tài khoản Google. Chữ hoa/thường phải đúng như lúc tạo.</div></div>'
+  +'<div class="field"><label for="cfPass">Mật khẩu Navidrome</label><div class="pass-wrap"><input id="cfPass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>'
+  +'<button type="button" class="pass-toggle" id="cfPassToggle" aria-label="Hiện hoặc ẩn mật khẩu">Hiện</button></div></div>'
+  +'<div class="modal-actions" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn btn-primary" type="submit" id="cfBtn">Kết nối & vào nghe nhạc</button>'
+  +'<button class="btn btn-ghost" type="button" id="cfAdmin">Mở trang Navidrome gốc ↗</button></div>'
+  +'<p class="small faint" id="cfMsg" role="alert" style="min-height:1.2em"></p></form>'
+  +'<p class="small muted">Địa chỉ mặc định là link Funnel cố định <i>nhac.tail4e6d3a.ts.net</i> — máy chứa nhạc còn bật là nghe được ở mọi nơi. Việc quản trị (quét nhạc, tạo user, đổi mật khẩu) vẫn làm ở trang Navidrome gốc.</p>'
+  +(isStandaloneFile()
+    ?'<div class="export-panel"><h2>Bản chạy ngoài trình duyệt</h2><p class="muted" style="margin:0">Anh đang mở bản file HTML — bản này gọi thẳng tới máy nhạc, cứ đăng nhập ở form trên là nghe. Ghim file này vào màn hình chính / bookmark để mở nhanh như một app.</p></div>'
+    :'<div class="export-panel" id="exportPanel"><h2>Không vào được trong khung Muse? Tải bản chạy ngoài</h2>'
+     +'<p class="muted" style="margin:0">Khung ứng dụng Muse chặn trang gọi ra máy nhạc của anh (cả fetch lẫn script đều bị chặn), nên đăng nhập ở đây có thể báo “Không tới được máy chứa nhạc” dù máy nhạc vẫn sống. Bản file HTML dưới đây là đúng mâm than này, chạy ngoài trình duyệt thì gọi thẳng tới máy nhạc và đăng nhập bình thường.</p>'
+     +'<ol><li>Bấm <b style="color:var(--text)">Tải file mâm than (.html)</b>.</li><li>Mở file vừa tải bằng Chrome / Edge / Safari (trên điện thoại mở bằng trình duyệt, đừng mở trong Muse).</li><li>Đăng nhập tài khoản Navidrome ở đó và nghe. Ghim/bookmark file để lần sau mở nhanh.</li></ol>'
+     +'<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" type="button" id="cfDownload">Tải file mâm than (.html)</button>'
+     +'<button class="btn btn-ghost" type="button" id="cfProbe">Kiểm tra đường nối</button></div>'
+     +'<div class="probe-out" id="cfProbeOut" role="status"></div></div>')
+  +'</div>';
+  function normalizeServer(v){
+    var out=(v||"").trim().replace(/\s+/g,"");
+    if(out&&!/^https?:\/\//i.test(out))out="https://"+out;
+    out=out.replace(/\/+$/,"").replace(/\/(rest|app)$/i,"").replace(/\/+$/,"");
+    return out;
+  }
+  $("cfPassToggle").addEventListener("click",function(){
+    var inp=$("cfPass"); var show=inp.type==="password";
+    inp.type=show?"text":"password"; this.textContent=show?"Ẩn":"Hiện"; inp.focus();
+  });
+  $("cfAdmin").addEventListener("click",function(){
+    window.open((normalizeServer($("cfServer").value)||DEFAULT_SERVER)+"/","_blank","noopener");
+  });
+  var dlBtn=$("cfDownload"); if(dlBtn)dlBtn.addEventListener("click",downloadStandalone);
+  var probeBtn=$("cfProbe"); if(probeBtn)probeBtn.addEventListener("click",function(){
+    probeBtn.disabled=true;
+    probeConnection(normalizeServer($("cfServer").value)||DEFAULT_SERVER,$("cfProbeOut"))
+      .then(function(){probeBtn.disabled=false});
+  });
+  $("connForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    var server=normalizeServer($("cfServer").value);
+    var user=$("cfUser").value.trim(); var pass=$("cfPass").value;
+    var msg=$("cfMsg"); var btn=$("cfBtn");
+    if(!server||!user||!pass){
+      msg.style.color="var(--red)";
+      msg.textContent="Anh nhập đủ địa chỉ server, tên đăng nhập và mật khẩu Navidrome nhé.";
+      return;
+    }
+    btn.disabled=true; btn.textContent="Đang kết nối…";
+    msg.textContent="Đang kiểm tra tài khoản với máy chứa nhạc…"; msg.style.color="var(--muted)";
+    var salt=""; var chars="abcdefghijklmnopqrstuvwxyz0123456789";
+    for(var i=0;i<12;i++)salt+=chars.charAt(Math.floor(Math.random()*chars.length));
+    S.server=server; S.user=user; S.salt=salt; S.token=md5(pass+salt);
+    S.passEnc=""; S.authMode="token"; S.connected=false;
+    function finishOk(){
+      S.connected=true; setConnUI();
+      return refreshStarred().then(refreshPlaylists).then(function(){
+        toast("Đã kết nối tới Navidrome");
+        navigate("home");
+      });
+    }
+    api("ping").then(finishOk).catch(function(err){
+      /* Một số tài khoản/cấu hình Navidrome không nhận token MD5: thử lại bằng mật khẩu mã hoá hex qua HTTPS. */
+      if(err&&err.code===40){
+        S.passEnc=Array.from(new TextEncoder().encode(pass)).map(function(b){return ("0"+b.toString(16)).slice(-2)}).join("");
+        S.authMode="password";
+        return api("ping").then(finishOk);
+      }
+      throw err;
+    }).catch(function(err){
+      S.connected=false; S.passEnc=""; S.authMode="token"; setConnUI();
+      msg.style.color="var(--red)";
+      if(err&&err.code===40){
+        msg.textContent="Navidrome báo sai tên đăng nhập hoặc mật khẩu. Anh bấm “Hiện” để soát mật khẩu, và nhớ đây là tài khoản Navidrome (thường là tên user như “admin”), không phải email/Google. Muốn chắc chắn, bấm “Mở trang Navidrome gốc” đăng nhập thử ở đó: nếu trang gốc hiện form tạo tài khoản admin đầu tiên thì anh tạo tài khoản ở đó trước, rồi quay lại đây đăng nhập.";
+      }else if(err&&(err.kind==="network"||/failed to fetch|load failed|network/i.test(err.message||""))){
+        msg.textContent=isStandaloneFile()
+          ?"Không tới được máy chứa nhạc ("+(err.message||"lỗi mạng")+"). Anh kiểm tra máy chứa nhạc còn bật, link Funnel còn sống bằng nút “Mở trang Navidrome gốc”, và thiết bị đang có mạng."
+          :"Không tới được máy chứa nhạc từ trong khung Muse ("+(err.message||"lỗi mạng")+"). Đây là khung ứng dụng chặn kết nối ra ngoài, không phải sai mật khẩu. Anh tải file mâm than ở khung vàng bên dưới, mở ngoài trình duyệt rồi đăng nhập ở đó là vào được.";
+        var ep=$("exportPanel"); if(ep){ep.classList.add("flash");ep.scrollIntoView({behavior:"smooth",block:"center"})}
+      }else{
+        msg.textContent="Không đăng nhập được: "+(err&&err.message?err.message:"lỗi không rõ")+". Anh chụp màn hình dòng báo lỗi này gửi em nếu vẫn kẹt.";
+      }
+      btn.disabled=false; btn.textContent="Kết nối & vào nghe nhạc";
+    });
+  });
+}
+function setConnUI(){
+  $("connDot").className="dot "+(S.connected?"on":"off");
+  $("connText").textContent=S.connected?("Đã kết nối · "+S.user):"Chưa kết nối";
+  $("userAvatar").textContent=S.connected?(S.user.charAt(0).toUpperCase()||"?"):"?";
+  $("userAvatar").title=S.connected?("Đang đăng nhập: "+S.user):"Chưa đăng nhập";
+}
+function refreshStarred(){
+  return api("getStarred2").then(function(r){
+    var st=r.starred2||{};
+    state.starredSongs={}; asArray(st.song).forEach(function(s){state.starredSongs[s.id]=s});
+    state.starredAlbums={}; asArray(st.album).forEach(function(a){state.starredAlbums[a.id]=a});
+    state.starredArtists={}; asArray(st.artist).forEach(function(a){state.starredArtists[a.id]=a});
+  }).catch(function(){});
+}
+function refreshPlaylists(){
+  return api("getPlaylists").then(function(r){
+    state.playlists=asArray((r.playlists||{}).playlist);
+    buildNav();
+  }).catch(function(){state.playlists=[];buildNav()});
+}
+
+/* ================= HOME / DISCOVER / RECENT ================= */
+function albumRowSection(title,view,albums,scroll){
+  if(!albums.length)return"";
+  return '<div class="section-head"><h2>'+esc(title)+'</h2><a class="see-all" href="#" data-seeall="'+view+'">Xem tất cả</a></div>'
+    +'<div class="'+(scroll?"row-scroll":"grid")+'">'+albums.map(albumCard).join("")+'</div>';
+}
+function renderHome(){
+  loading();
+  Promise.all([
+    api("getAlbumList2",{type:"recent",size:10}).catch(function(){return{}}),
+    api("getAlbumList2",{type:"newest",size:10}).catch(function(){return{}}),
+    api("getAlbumList2",{type:"frequent",size:10}).catch(function(){return{}}),
+    api("getRandomSongs",{size:8}).catch(function(){return{}})
+  ]).then(function(rs){
+    var recent=asArray((rs[0].albumList2||{}).album);
+    var newest=asArray((rs[1].albumList2||{}).album);
+    var frequent=asArray((rs[2].albumList2||{}).album);
+    var picks=asArray((rs[3].randomSongs||{}).song);
+    var any=recent.length||newest.length||frequent.length||picks.length;
+    var h='<h1 class="greeting">'+esc(greeting())+', anh Nhật</h1><p class="greet-sub">Thư viện nhạc Hi-Res của anh — đặt kim xuống là đĩa quay, chuyển trang không ngắt nhạc.</p>'
+      +'<button class="home-deck" id="homeDeck" aria-label="Mở mâm đĩa than toàn màn hình"><span class="mini-vinyl" aria-hidden="true"><span>33⅓</span></span><span style="flex:1;min-width:0"><b>'+(state.current?esc(state.current.title):"Mâm than đang chờ anh")+'</b><span class="muted small">'+(state.current?esc(state.current.artist||"")+" · bấm để xem đĩa quay, sóng nhạc và thông số Hi-Res":"Chọn một bài bên dưới, hoặc bấm vào đây để mở mâm đĩa than")+'</span></span><span class="p-specs" id="homeSpecs"></span></button>';
+    if(!any){h+=emptyLib()}
+    h+=albumRowSection("Nghe gần đây","recent",recent,true);
+    if(picks.length){
+      h+='<div class="section-head"><h2>Chọn nhanh — phát ngay</h2><a class="see-all" href="#" data-seeall="random">Xem tất cả</a></div><div id="homePicks">'+trackListHTML(picks)+'</div>';
+    }
+    h+=albumRowSection("Mới thêm vào thư viện","albums",newest,true);
+    h+=albumRowSection("Nghe nhiều nhất","albums",frequent,true);
+    $("viewInner").innerHTML=h;
+    bindAlbumCards($("viewInner"));
+    var hd=$("homeDeck"); if(hd)hd.addEventListener("click",function(){$("fullPlayer").classList.add("open")});
+    var hs=$("homeSpecs"); if(hs&&state.current)hs.textContent=specLine(state.current);
+    var hp=$("homePicks"); if(hp)bindTrackList(hp,picks);
+    bindSeeAll();
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+function bindSeeAll(){
+  document.querySelectorAll("[data-seeall]").forEach(function(a){
+    a.addEventListener("click",function(e){e.preventDefault();navigate(a.getAttribute("data-seeall"))});
+  });
+}
+function renderDiscover(){
+  loading();
+  Promise.all([
+    api("getAlbumList2",{type:"random",size:12}).catch(function(){return{}}),
+    api("getRandomSongs",{size:15}).catch(function(){return{}}),
+    api("getGenres").catch(function(){return{}})
+  ]).then(function(rs){
+    var albums=asArray((rs[0].albumList2||{}).album);
+    var songs=asArray((rs[1].randomSongs||{}).song);
+    var genres=asArray((rs[2].genres||{}).genre).slice(0,14);
+    var h='<h1 class="page-title">Khám phá</h1><p class="muted" style="margin:0">Gợi ý dựng từ chính thư viện của anh: album và bài hát chọn ngẫu nhiên, thể loại đang có.</p>';
+    if(!albums.length&&!songs.length)h+=emptyLib();
+    if(genres.length){h+='<div class="section-head"><h2>Thể loại</h2></div><div style="display:flex;flex-wrap:wrap;gap:8px">'
+      +genres.map(function(g){return '<button class="chip" data-genre="'+esc(g.value)+'">'+esc(g.value)+' <span class="faint">('+ (g.albumCount||0) +')</span></button>'}).join("")+'</div>'}
+    h+=albumRowSection("Album ngẫu nhiên","albums",albums,false);
+    if(songs.length)h+='<div class="section-head"><h2>Bài hát ngẫu nhiên</h2></div><div id="discSongs">'+trackListHTML(songs)+'</div>';
+    $("viewInner").innerHTML=h;
+    bindAlbumCards($("viewInner"));
+    document.querySelectorAll("[data-genre]").forEach(function(b){b.addEventListener("click",function(){navigate("genre",b.getAttribute("data-genre"))})});
+    var ds=$("discSongs"); if(ds)bindTrackList(ds,songs);
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+function renderRecent(){
+  loading();
+  api("getAlbumList2",{type:"recent",size:40}).then(function(r){
+    var albums=asArray((r.albumList2||{}).album);
+    var h='<h1 class="page-title">Nghe gần đây</h1><p class="muted" style="margin:0">Dựa trên lịch sử phát mà Navidrome ghi lại trên server.</p>';
+    if(state.history.length){
+      var hs=state.history.slice(0,10);
+      h+='<div class="section-head"><h2>Vừa phát trong phiên này</h2></div><div id="histList">'+trackListHTML(hs)+'</div>';
+      window._histSongs=hs;
+    }
+    if(!albums.length && !state.history.length)h+=emptyLib();
+    else h+=albumRowSection("Album nghe gần đây","albums",albums,false);
+    $("viewInner").innerHTML=h;
+    bindAlbumCards($("viewInner"));
+    var hl=$("histList"); if(hl)bindTrackList(hl,window._histSongs||[]);
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+function renderFavourites(){
+  loading();
+  refreshStarred().then(function(){
+    return api("getStarred2");
+  }).then(function(r){
+    var st=r.starred2||{};
+    var songs=asArray(st.song), albums=asArray(st.album), artists=asArray(st.artist);
+    var h='<h1 class="page-title">Yêu thích</h1><p class="muted" style="margin:0">Đồng bộ hai chiều với nút sao (star) của Navidrome gốc.</p>';
+    if(!songs.length&&!albums.length&&!artists.length)h+='<div class="empty"><b>Chưa có mục yêu thích nào.</b><br>Bấm trái tim ở bất kỳ bài hát / album nào để thêm vào đây.</div>';
+    if(artists.length)h+='<div class="section-head"><h2>Nghệ sĩ</h2></div><div class="grid grid-sm">'+artists.map(artistCard).join("")+'</div>';
+    h+=albumRowSection("Album","albums",albums,false);
+    if(songs.length)h+='<div class="section-head"><h2>Bài hát</h2></div><div id="favSongs">'+trackListHTML(songs)+'</div>';
+    $("viewInner").innerHTML=h;
+    bindAlbumCards($("viewInner"));
+    bindArtistCards($("viewInner"));
+    var fs=$("favSongs"); if(fs)bindTrackList(fs,songs);
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+
+/* ================= ALBUMS ================= */
+function renderAlbums(){
+  var typeMap={all:"alphabeticalByName",fav:"starred",newest:"newest",frequent:"frequent"};
+  loading();
+  api("getAlbumList2",{type:typeMap[state.albumFilter]||"alphabeticalByName",size:120,offset:0}).then(function(r){
+    var albums=asArray((r.albumList2||{}).album);
+    if(state.albumQuery){var q=state.albumQuery.toLowerCase();albums=albums.filter(function(a){return (a.name+" "+(a.artist||"")).toLowerCase().indexOf(q)>=0})}
+    if(state.albumSort==="artist")albums.sort(function(a,b){return (a.artist||"").localeCompare(b.artist||"")||a.name.localeCompare(b.name)});
+    if(state.albumSort==="year")albums.sort(function(a,b){return (b.year||0)-(a.year||0)});
+    if(state.albumSort==="name")albums.sort(function(a,b){return a.name.localeCompare(b.name)});
+    var chips=[["all","Tất cả"],["fav","Yêu thích"],["newest","Mới thêm"],["frequent","Nghe nhiều"]]
+      .map(function(c){return '<button class="chip'+(state.albumFilter===c[0]?" active":"")+'" data-afilter="'+c[0]+'">'+c[1]+'</button>'}).join("");
+    var h='<h1 class="page-title">Album</h1><div class="toolbar">'+chips
+      +'<span class="mini-search">'+ICONS.search+'<input id="albQ" type="search" placeholder="Lọc album…" value="'+esc(state.albumQuery)+'"></span>'
+      +'<select id="albSort" aria-label="Sắp xếp album"><option value="name"'+(state.albumSort==="name"?" selected":"")+'>Tên A–Z</option><option value="artist"'+(state.albumSort==="artist"?" selected":"")+'>Nghệ sĩ</option><option value="year"'+(state.albumSort==="year"?" selected":"")+'>Năm mới nhất</option></select>'
+      +'<span class="seg" role="group" aria-label="Chế độ hiển thị"><button data-aview="grid" class="'+(state.albumView==="grid"?"active":"")+'">'+ICONS.grid+' Lưới</button><button data-aview="list" class="'+(state.albumView==="list"?"active":"")+'">'+ICONS.rows+' Danh sách</button></span></div>';
+    if(!albums.length)h+=emptyLib();
+    else if(state.albumView==="grid"){h+='<div class="grid">'+albums.map(albumCard).join("")+'</div>'}
+    else{
+      h+='<div class="alb-head"><div>Album</div><div>Nghệ sĩ</div><div>Bài</div><div class="alb-hide">Năm</div><div class="alb-hide">Thời lượng</div><div class="alb-hide">Sao</div><div class="alb-hide">Thêm vào</div></div>'
+      +albums.map(function(a){
+        return '<div class="alb-row" data-album="'+esc(a.id)+'" role="button" tabindex="0"><div class="tr-main"><div class="tr-art">'+artHTML(a.coverArt||a.id,a.name)+'</div><div class="tr-title">'+esc(a.name)+'</div></div>'
+        +'<div class="tr-cell">'+esc(a.artist||"")+'</div><div class="tr-cell">'+(a.songCount||"")+'</div>'
+        +'<div class="tr-cell alb-hide">'+(a.year||"")+'</div><div class="tr-cell alb-hide">'+fmtDur(a.duration)+'</div>'
+        +'<div class="tr-cell alb-hide">'+(state.starredAlbums[a.id]?"★":"")+'</div><div class="tr-cell alb-hide">'+(a.created?esc(String(a.created).slice(0,10)):"")+'</div></div>';
+      }).join("");
+    }
+    $("viewInner").innerHTML=h;
+    document.querySelectorAll("[data-afilter]").forEach(function(b){b.addEventListener("click",function(){state.albumFilter=b.getAttribute("data-afilter");renderAlbums()})});
+    document.querySelectorAll("[data-aview]").forEach(function(b){b.addEventListener("click",function(){state.albumView=b.getAttribute("data-aview");renderAlbums()})});
+    $("albSort").addEventListener("change",function(){state.albumSort=this.value;renderAlbums()});
+    var q=$("albQ"),tm=null;
+    q.addEventListener("input",function(){clearTimeout(tm);tm=setTimeout(function(){state.albumQuery=q.value;renderAlbums()},350)});
+    if(state.albumView==="grid")bindAlbumCards($("viewInner"));
+    else document.querySelectorAll(".alb-row").forEach(function(r){r.addEventListener("click",function(){navigate("album",r.getAttribute("data-album"))})});
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+function renderAlbum(id){
+  loading();
+  api("getAlbum",{id:id}).then(function(r){
+    var al=r.album||{}; var songs=asArray(al.song);
+    var fav=!!state.starredAlbums[al.id];
+    var h='<div class="detail-hero"><div class="hero-art">'+artHTML(al.coverArt||al.id,al.name)+'</div>'
+      +'<div class="hero-meta"><div class="hero-kind">Album</div><div class="hero-name">'+esc(al.name)+'</div>'
+      +'<div class="muted"><a href="#" id="alArtist" style="color:var(--text);font-weight:600">'+esc(al.artist||"")+'</a> · '+(al.year||"")+' · '+(al.songCount||songs.length)+' bài · '+fmtDurLong(al.duration||0)+'</div>'
+      +'<div class="hero-actions"><button class="play-big" id="alPlay" aria-label="Phát album">'+ICONS.play+'</button>'
+      +'<button class="btn btn-ghost" id="alShuffle">'+ICONS.shuffle+' Trộn</button>'
+      +'<button class="icon-btn'+(fav?" faved":"")+'" id="alFav" aria-label="Yêu thích album" style="width:46px;height:46px;border:1px solid var(--line2)">'+(fav?ICONS.heartFill:ICONS.heart)+'</button>'
+      +'<button class="icon-btn" id="alMenu" aria-label="Tùy chọn album" style="width:46px;height:46px;border:1px solid var(--line2)">'+ICONS.dots+'</button></div></div></div>'
+      +'<div id="alTracks">'+trackListHTML(songs)+'</div>'
+      +'<div class="section-head"><h2>Thông tin album</h2></div><dl class="kv">'
+      +'<dt>Nghệ sĩ</dt><dd>'+esc(al.artist||"")+'</dd>'
+      +(al.year?'<dt>Năm</dt><dd>'+al.year+'</dd>':"")
+      +(al.genre?'<dt>Thể loại</dt><dd>'+esc(al.genre)+'</dd>':"")
+      +'<dt>Số bài</dt><dd>'+(al.songCount||songs.length)+'</dd><dt>Tổng thời lượng</dt><dd>'+fmtDurLong(al.duration||0)+'</dd>'
+      +(al.created?'<dt>Thêm vào thư viện</dt><dd>'+esc(String(al.created).slice(0,10))+'</dd>':"")
+      +'</dl>';
+    $("viewInner").innerHTML=h;
+    bindTrackList($("alTracks"),songs);
+    $("alPlay").addEventListener("click",function(){playSongs(songs,0)});
+    $("alShuffle").addEventListener("click",function(){playSongs(shuffled(songs),0)});
+    $("alFav").addEventListener("click",function(){toggleStar("album",al.id).then(renderAlbum.bind(null,id))});
+    $("alMenu").addEventListener("click",function(e){openAlbumMenu(al,e.clientX,e.clientY)});
+    var aa=$("alArtist"); if(aa)aa.addEventListener("click",function(e){e.preventDefault();if(al.artistId)navigate("artist",al.artistId)});
+    window._albumSongs=songs;
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+function shuffled(arr){var a=arr.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function playAlbum(id,shuffleIt){
+  api("getAlbum",{id:id}).then(function(r){var songs=asArray((r.album||{}).song);if(!songs.length){toast("Album chưa có bài hát nào");return}playSongs(shuffleIt?shuffled(songs):songs,0)}).catch(function(e){toast(e.message)});
+}
+
+/* ================= ARTISTS ================= */
+function bindArtistCards(container){
+  container.querySelectorAll("[data-artist]").forEach(function(c){c.addEventListener("click",function(){navigate("artist",c.getAttribute("data-artist"))})});
+}
+function renderArtists(){
+  loading();
+  api("getArtists").then(function(r){
+    var idx=asArray((r.artists||{}).index); var artists=[];
+    idx.forEach(function(g){artists=artists.concat(asArray(g.artist))});
+    var h='<h1 class="page-title">Nghệ sĩ</h1><p class="muted" style="margin:0 0 6px">'+artists.length+' nghệ sĩ trong thư viện.</p>';
+    if(!artists.length)h+=emptyLib(); else h+='<div class="grid grid-sm" style="margin-top:14px">'+artists.map(artistCard).join("")+'</div>';
+    $("viewInner").innerHTML=h; bindArtistCards($("viewInner"));
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+function renderArtist(id){
+  loading();
+  Promise.all([
+    api("getArtist",{id:id}),
+    api("getTopSongs",{artist:"",count:1}).catch(function(){return{}})
+  ]).then(function(rs){
+    var ar=rs[0].artist||{}; var albums=asArray(ar.album);
+    var h='<div class="detail-hero"><div class="hero-art round">'+artHTML(ar.coverArt||ar.id,ar.name)+'</div>'
+      +'<div class="hero-meta"><div class="hero-kind">Nghệ sĩ</div><div class="hero-name">'+esc(ar.name)+'</div>'
+      +'<div class="muted">'+albums.length+' album trong thư viện</div>'
+      +'<div class="hero-actions"><button class="play-big" id="arPlay" aria-label="Phát nghệ sĩ">'+ICONS.play+'</button>'
+      +'<button class="btn btn-ghost" id="arShuffle">'+ICONS.shuffle+' Trộn</button>'
+      +'<button class="icon-btn'+(state.starredArtists[ar.id]?" faved":"")+'" id="arFav" aria-label="Yêu thích nghệ sĩ" style="width:46px;height:46px;border:1px solid var(--line2)">'+(state.starredArtists[ar.id]?ICONS.heartFill:ICONS.heart)+'</button></div></div></div>';
+    h+='<div id="arTopWrap"><div class="spin"></div></div>';
+    h+=albumRowSection("Album","albums",albums,false);
+    $("viewInner").innerHTML=h;
+    bindAlbumCards($("viewInner"));
+    $("arFav").addEventListener("click",function(){toggleStar("artist",ar.id).then(function(){renderArtist(id)})});
+    var playAll=function(sh){
+      if(!albums.length)return;
+      api("getAlbum",{id:albums[0].id}).then(function(r){
+        var first=asArray((r.album||{}).song);
+        var rest=albums.slice(1);
+        var chain=Promise.resolve(first);
+        rest.forEach(function(al){chain=chain.then(function(acc){return api("getAlbum",{id:al.id}).then(function(rr){return acc.concat(asArray((rr.album||{}).song))}).catch(function(){return acc})})});
+        chain.then(function(all){playSongs(sh?shuffled(all):all,0)});
+      });
+    };
+    $("arPlay").addEventListener("click",function(){playAll(false)});
+    $("arShuffle").addEventListener("click",function(){playAll(true)});
+    api("getTopSongs",{artist:ar.name,count:8}).then(function(r){
+      var songs=asArray((r.topSongs||{}).song);
+      var w=$("arTopWrap"); if(!w)return;
+      if(!songs.length){w.innerHTML="";return}
+      w.innerHTML='<div class="section-head"><h2>Bài nổi bật</h2></div><div id="arTop">'+trackListHTML(songs)+'</div>';
+      bindTrackList($("arTop"),songs);
+    }).catch(function(){var w=$("arTopWrap");if(w)w.innerHTML=""});
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+
+/* ================= SONGS / GENRES ================= */
+function renderSongs(){
+  loading();
+  api("search3",{query:"",songCount:100,songOffset:0,albumCount:0,artistCount:0}).then(function(r){
+    var songs=asArray(((r.searchResult3||{}).song));
+    state.songsCache=songs;
+    var h='<h1 class="page-title">Bài hát</h1><p class="muted" style="margin:0">Hiển thị 100 bài đầu tiên của thư viện — dùng Tìm kiếm ở thanh trên để tra bất kỳ bài nào trong toàn bộ thư viện lớn.</p>'
+      +'<div class="toolbar"><button class="btn btn-primary btn-sm" id="songsPlayAll">'+ICONS.play+' Phát tất cả</button><button class="btn btn-ghost btn-sm" id="songsShuffle">'+ICONS.shuffle+' Trộn</button></div>';
+    if(!songs.length)h+=emptyLib(); else h+='<div id="songList">'+trackListHTML(songs)+'</div>';
+    $("viewInner").innerHTML=h;
+    var sl=$("songList"); if(sl)bindTrackList(sl,songs);
+    var pa=$("songsPlayAll"); if(pa)pa.addEventListener("click",function(){playSongs(songs,0)});
+    var sh=$("songsShuffle"); if(sh)sh.addEventListener("click",function(){playSongs(shuffled(songs),0)});
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+function renderGenres(){
+  loading();
+  api("getGenres").then(function(r){
+    var genres=asArray((r.genres||{}).genre);
+    var h='<h1 class="page-title">Thể loại</h1>';
+    if(!genres.length)h+=emptyLib();
+    else h+='<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px">'+genres.map(function(g){return '<button class="chip" data-genre="'+esc(g.value)+'">'+esc(g.value)+' <span class="faint">· '+ (g.albumCount||0) +' album</span></button>'}).join("")+'</div>';
+    $("viewInner").innerHTML=h;
+    document.querySelectorAll("[data-genre]").forEach(function(b){b.addEventListener("click",function(){navigate("genre",b.getAttribute("data-genre"))})});
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+function renderGenre(name){
+  loading();
+  api("getAlbumList2",{type:"byGenre",genre:name,size:80}).then(function(r){
+    var albums=asArray((r.albumList2||{}).album);
+    var h='<h1 class="page-title">'+esc(name)+'</h1><p class="muted" style="margin:0">'+albums.length+' album thuộc thể loại này.</p>';
+    if(!albums.length)h+=emptyLib(); else h+='<div class="grid" style="margin-top:16px">'+albums.map(albumCard).join("")+'</div>';
+    $("viewInner").innerHTML=h; bindAlbumCards($("viewInner"));
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+function renderRandom(){
+  loading();
+  api("getRandomSongs",{size:30}).then(function(r){
+    var songs=asArray((r.randomSongs||{}).song);
+    var h='<h1 class="page-title">Ngẫu nhiên</h1><div class="toolbar"><button class="btn btn-primary btn-sm" id="rndPlay">'+ICONS.play+' Phát hết</button><button class="btn btn-ghost btn-sm" id="rndMore">Tải đợt khác</button></div>';
+    if(!songs.length)h+=emptyLib(); else h+='<div id="rndList">'+trackListHTML(songs)+'</div>';
+    $("viewInner").innerHTML=h;
+    var rl=$("rndList"); if(rl)bindTrackList(rl,songs);
+    var rp=$("rndPlay"); if(rp)rp.addEventListener("click",function(){playSongs(songs,0)});
+    var rm=$("rndMore"); if(rm)rm.addEventListener("click",renderRandom);
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+
+/* ================= PLAYLISTS ================= */
+function renderPlaylists(){
+  loading();
+  refreshPlaylists().then(function(){
+    var h='<h1 class="page-title">Playlist</h1><div class="toolbar"><button class="btn btn-primary btn-sm" id="plNew">'+ICONS.plus+' Tạo playlist</button></div>';
+    if(!state.playlists.length)h+='<div class="empty"><b>Chưa có playlist nào.</b><br>Tạo playlist đầu tiên — playlist lưu thẳng trên server Navidrome, mở ở giao diện gốc vẫn thấy.</div>';
+    else h+='<div class="grid">'+state.playlists.map(playlistCard).join("")+'</div>';
+    $("viewInner").innerHTML=h;
+    $("plNew").addEventListener("click",createPlaylistPrompt);
+    document.querySelectorAll("[data-playlist]").forEach(function(c){
+      c.addEventListener("click",function(e){
+        var pf=e.target.closest("[data-playpl]");
+        if(pf){e.stopPropagation();playPlaylist(c.getAttribute("data-playlist"),false);return}
+        navigate("playlist",c.getAttribute("data-playlist"));
+      });
+    });
+  });
+}
+function playPlaylist(id,sh){
+  api("getPlaylist",{id:id}).then(function(r){var songs=asArray(((r.playlist||{}).entry));if(!songs.length){toast("Playlist đang trống");return}playSongs(sh?shuffled(songs):songs,0)}).catch(function(e){toast(e.message)});
+}
+function renderPlaylist(id){
+  loading();
+  api("getPlaylist",{id:id}).then(function(r){
+    var pl=r.playlist||{}; var songs=asArray(pl.entry);
+    var h='<div class="detail-hero"><div class="hero-art"><span class="art-letter">'+esc((pl.name||"P").charAt(0).toUpperCase())+'</span>'+(pl.coverArt?'<img alt="" src="'+coverUrl(pl.coverArt,400)+'" onerror="this.remove()">':"")+'</div>'
+      +'<div class="hero-meta"><div class="hero-kind">Playlist</div><div class="hero-name">'+esc(pl.name)+'</div>'
+      +(pl.comment?'<div class="muted">'+esc(pl.comment)+'</div>':"")
+      +'<div class="muted">'+(pl.songCount||songs.length)+' bài · '+fmtDurLong(pl.duration||0)+'</div>'
+      +'<div class="hero-actions"><button class="play-big" id="plPlay" aria-label="Phát playlist">'+ICONS.play+'</button>'
+      +'<button class="btn btn-ghost" id="plShuffle">'+ICONS.shuffle+' Trộn</button>'
+      +'<button class="btn btn-ghost" id="plDelete" style="color:var(--red)">Xóa playlist</button></div></div></div>';
+    if(!songs.length)h+='<div class="empty"><b>Playlist đang trống.</b><br>Mở menu ⋮ ở bất kỳ bài hát nào và chọn “Thêm vào playlist”.</div>';
+    else h+='<div id="plTracks">'+trackListHTML(songs)+'</div>';
+    $("viewInner").innerHTML=h;
+    var pt=$("plTracks"); if(pt)bindTrackList(pt,songs);
+    $("plPlay").addEventListener("click",function(){playSongs(songs,0)});
+    $("plShuffle").addEventListener("click",function(){playSongs(shuffled(songs),0)});
+    $("plDelete").addEventListener("click",function(){
+      openConfirm("Xóa playlist “"+pl.name+"”?","Playlist sẽ bị xóa khỏi server Navidrome. Bài hát trong thư viện không bị ảnh hưởng.",function(){
+        api("deletePlaylist",{id:id}).then(function(){toast("Đã xóa playlist");refreshPlaylists().then(function(){navigate("playlists")})}).catch(function(e){toast(e.message)});
+      });
+    });
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+function createPlaylistPrompt(){
+  if(!S.connected){navigate("settings");return}
+  openModal('<h3>Tạo playlist mới</h3><p class="muted small">Playlist được tạo thẳng trên server Navidrome của anh.</p>'
+    +'<div class="field"><label for="npName">Tên playlist</label><input id="npName" type="text" placeholder="Ví dụ: Nhạc thư giãn buổi tối"></div>'
+    +'<div class="modal-actions"><button class="btn btn-ghost" data-close>Hủy</button><button class="btn btn-primary" id="npCreate">Tạo playlist</button></div>');
+  $("npCreate").addEventListener("click",function(){
+    var name=$("npName").value.trim(); if(!name){toast("Hãy nhập tên playlist");return}
+    api("createPlaylist",{name:name}).then(function(r){
+      closeModal(); toast("Đã tạo playlist “"+name+"”");
+      var pl=(r.playlist||{}); refreshPlaylists().then(function(){if(pl.id)navigate("playlist",pl.id);else navigate("playlists")});
+    }).catch(function(e){toast(e.message)});
+  });
+  setTimeout(function(){var n=$("npName");if(n)n.focus()},50);
+}
+
+/* ================= RADIOS / SHARES / SEARCH / SETTINGS ================= */
+function renderRadios(){
+  loading();
+  api("getInternetRadioStations").then(function(r){
+    var stations=asArray((r.internetRadioStations||{}).internetRadioStation);
+    var h='<h1 class="page-title">Radio</h1><p class="muted" style="margin:0">Các đài internet đã lưu trong Navidrome.</p>';
+    if(!stations.length)h+='<div class="empty"><b>Chưa có đài radio nào.</b><br>Thêm đài trong trang Navidrome gốc (mục Radios) rồi quay lại đây nghe.</div>';
+    else h+='<div style="margin-top:14px">'+stations.map(function(st,i){
+      return '<div class="track-row" data-radio="'+i+'" role="button" tabindex="0"><div class="tr-num">'+(i+1)+'</div><div class="tr-main"><div class="tr-art"><span class="art-letter">▶</span></div><div style="min-width:0"><div class="tr-title">'+esc(st.name)+'</div><div class="tr-sub">'+esc(st.streamUrl||"")+'</div></div></div><div></div><div></div><div></div><div></div></div>';
+    }).join("")+'</div>';
+    $("viewInner").innerHTML=h;
+    document.querySelectorAll("[data-radio]").forEach(function(row){
+      row.addEventListener("click",function(){
+        var st=stations[Number(row.getAttribute("data-radio"))];
+        playRadio(st);
+      });
+    });
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+function playRadio(st){
+  state.queue=[]; state.qIndex=-1;
+  state.current={id:"radio",title:st.name,artist:"Radio trực tuyến",album:"",duration:0,coverArt:null,_radio:true};
+  audio.src=st.streamUrl; audio.play().catch(function(){toast("Không phát được đài này")});
+  syncPlayerUI(); toast("Đang phát radio: "+st.name);
+}
+function renderShares(){
+  loading();
+  api("getShares").then(function(r){
+    var shares=asArray((r.shares||{}).share);
+    var h='<h1 class="page-title">Chia sẻ</h1><p class="muted" style="margin:0">Các link chia sẻ công khai anh đã tạo trong Navidrome. Người được gửi link mở lên sẽ vào đúng giao diện nghe nhạc này (khi frontend được gắn vào link cố định của anh).</p>';
+    if(!shares.length)h+='<div class="empty"><b>Chưa có link chia sẻ nào.</b><br>Tạo share từ trang Navidrome gốc: mở album/playlist → Share. Link tạo xong sẽ hiện tại đây.</div>';
+    else h+='<div style="margin-top:14px">'+shares.map(function(sh){
+      return '<div class="track-row" style="cursor:default"><div class="tr-num">'+ICONS.share+'</div><div class="tr-main"><div style="min-width:0"><div class="tr-title">'+esc(sh.description||sh.username||"Chia sẻ")+'</div><div class="tr-sub">'+esc(sh.url||"")+'</div></div></div><div></div><div class="tr-dur">'+(sh.expires?("Hết hạn "+esc(String(sh.expires).slice(0,10))):"Không hết hạn")+'</div><div></div><button class="row-btn" style="opacity:1" data-copy="'+esc(sh.url||"")+'" aria-label="Sao chép link" title="Sao chép link">'+ICONS.list+'</button></div>';
+    }).join("")+'</div>';
+    $("viewInner").innerHTML=h;
+    document.querySelectorAll("[data-copy]").forEach(function(b){b.addEventListener("click",function(){
+      var u=b.getAttribute("data-copy");
+      if(navigator.clipboard)navigator.clipboard.writeText(u).then(function(){toast("Đã sao chép link chia sẻ")});
+    })});
+  }).catch(function(e){$("viewInner").innerHTML='<h1 class="page-title">Chia sẻ</h1>'+errBox(e.message+" — mục này có thể cần quyền admin của tài khoản đang đăng nhập.")});
+}
+function renderSearchView(param){
+  var q=(param||"").trim();
+  var h='<h1 class="page-title">Tìm kiếm</h1>';
+  if(!q){h+='<p class="muted">Gõ từ khóa vào ô tìm kiếm ở thanh trên — kết quả được tra trực tiếp trong toàn bộ thư viện trên server (bài hát, nghệ sĩ, album, playlist).</p>';$("viewInner").innerHTML=h;var si=$("searchInput");if(si)si.focus();return}
+  loading();
+  api("search3",{query:q,songCount:30,albumCount:20,artistCount:20}).then(function(r){
+    var res=r.searchResult3||{};
+    var songs=asArray(res.song), albums=asArray(res.album), artists=asArray(res.artist);
+    var pls=state.playlists.filter(function(p){return p.name.toLowerCase().indexOf(q.toLowerCase())>=0});
+    var hh='<h1 class="page-title">Kết quả cho “'+esc(q)+'”</h1>';
+    if(!songs.length&&!albums.length&&!artists.length&&!pls.length)hh+='<div class="empty"><b>Không tìm thấy gì khớp “'+esc(q)+'”.</b><br>Thử bỏ dấu, viết ngắn hơn, hoặc kiểm tra thư viện đã quét nhạc chưa.</div>';
+    if(artists.length)hh+='<div class="section-head"><h2>Nghệ sĩ</h2></div><div class="grid grid-sm">'+artists.map(artistCard).join("")+'</div>';
+    if(songs.length)hh+='<div class="section-head"><h2>Bài hát</h2></div><div id="srchSongs">'+trackListHTML(songs)+'</div>';
+    hh+=albumRowSection("Album","albums",albums,false);
+    if(pls.length)hh+='<div class="section-head"><h2>Playlist</h2></div><div class="grid">'+pls.map(playlistCard).join("")+'</div>';
+    $("viewInner").innerHTML=hh;
+    bindAlbumCards($("viewInner")); bindArtistCards($("viewInner"));
+    var ss=$("srchSongs"); if(ss)bindTrackList(ss,songs);
+    document.querySelectorAll("[data-playlist]").forEach(function(c){c.addEventListener("click",function(){navigate("playlist",c.getAttribute("data-playlist"))})});
+  }).catch(function(e){$("viewInner").innerHTML=errBox(e.message)});
+}
+function renderSettings(){
+  var adminUrl=S.server?S.server+"/":"";
+  var h='<h1 class="page-title">Kết nối & Cài đặt</h1>'
+    +'<dl class="kv"><dt>Trạng thái</dt><dd>'+(S.connected?'<span style="color:var(--green)">● Đã kết nối</span>':'<span style="color:var(--red)">● Chưa kết nối</span>')+'</dd>'
+    +'<dt>Server</dt><dd>'+esc(S.server||"(chưa đặt)")+'</dd><dt>Tài khoản</dt><dd>'+esc(S.user||"—")+'</dd>'
+    +'<dt>Cách xác thực</dt><dd>Subsonic API — mật khẩu được băm MD5 kèm salt ngẫu nhiên, không gửi dạng thô, chỉ giữ trong phiên mở trang.</dd></dl>'
+    +'<div class="hero-actions">'
+    +(S.connected?'<button class="btn btn-ghost" id="setDisconnect">Ngắt kết nối</button>':'<button class="btn btn-primary" id="setConnect">Kết nối tới Navidrome</button>')
+    +(adminUrl?'<a class="btn btn-ghost" href="'+esc(adminUrl)+'" target="_blank" rel="noopener">Mở trang quản trị gốc ↗</a>':"")
+    +(isStandaloneFile()?"":'<button class="btn btn-ghost" id="setDownload">Tải bản chạy ngoài (.html)</button>')
+    +'</div>'
+    +'<div class="section-head"><h2>Việc nào làm ở đâu</h2></div>'
+    +'<dl class="kv"><dt>Trang này (nghe & share)</dt><dd>Nghe nhạc, tìm kiếm, playlist, yêu thích, hàng đợi — cho anh và cho khách được share (khách đăng nhập bằng tài khoản khách riêng).</dd>'
+    +'<dt>Trang quản trị gốc</dt><dd>Quét thư viện (Scan), tạo / khóa user, đổi mật khẩu, thêm đài radio, tạo link share công khai, xem log. Các việc này Navidrome chỉ mở trong giao diện gốc nên em giữ nguyên, không thay thế.</dd>'
+    +'<dt>Link hiện tại</dt><dd>Link cố định qua Tailscale Funnel: <i>nhac.tail4e6d3a.ts.net</i> — không đổi khi khởi động lại máy. Tên miền riêng anhvan.qd.je có thể đặt chuyển hướng về link này để dễ nhớ khi chia sẻ.</dd></dl>';
+  $("viewInner").innerHTML=h;
+  var dc=$("setDisconnect"); if(dc)dc.addEventListener("click",function(){
+    S.connected=false;S.token="";S.passEnc="";S.authMode="token";audio.pause();audio.removeAttribute("src");state.current=null;state.queue=[];
+    setConnUI(); syncPlayerUI(); toast("Đã ngắt kết nối"); navigate("settings");
+  });
+  var cn=$("setConnect"); if(cn)cn.addEventListener("click",renderConnect);
+  var sd=$("setDownload"); if(sd)sd.addEventListener("click",downloadStandalone);
+}
+
+/* ================= STARS ================= */
+function toggleStar(kind,id){
+  var map={song:state.starredSongs,album:state.starredAlbums,artist:state.starredArtists};
+  var has=!!map[kind][id];
+  var params={}; params[kind==="song"?"id":(kind==="album"?"albumId":"artistId")]=id;
+  return api(has?"unstar":"star",params).then(function(){
+    if(has)delete map[kind][id]; else map[kind][id]={id:id};
+    return refreshStarred();
+  }).catch(function(e){toast(e.message)});
+}
+function toggleStarSong(id,btn){
+  toggleStar("song",id).then(function(){
+    var fav=isFavSong(id);
+    if(btn){btn.classList.toggle("faved",fav);btn.innerHTML=fav?ICONS.heartFill:ICONS.heart}
+    if(state.current&&state.current.id===id)syncFavButtons();
+    toast(fav?"Đã thêm vào yêu thích":"Đã bỏ yêu thích");
+  });
+}
+
+
+/* ================= HI-RES SPECS + VISUALIZER ================= */
+function specLine(s){
+  if(!s)return"";
+  var parts=[];
+  if(s.suffix)parts.push(String(s.suffix).toUpperCase());
+  if(s.bitDepth)parts.push(s.bitDepth+"-bit");
+  if(s.samplingRate)parts.push((s.samplingRate/1000)+" kHz");
+  if(s.bitRate)parts.push(s.bitRate+" kbps");
+  return parts.join(" · ");
+}
+function isHiRes(s){
+  return !!s && ((s.bitDepth&&s.bitDepth>=24)||(s.samplingRate&&s.samplingRate>48000));
+}
+function setSpec(id,val){var el=$(id);if(el)el.innerHTML=val}
+function updateSpecs(s){
+  var badge=$("hiresBadge"), deck=$("deckBadge"), ps=$("pSpecs");
+  if(!s){
+    ["specFormat","specBitrate","specSample","specDepth","specChannels","specSize"].forEach(function(id){setSpec(id,"—")});
+    if(badge){badge.textContent="CHƯA PHÁT";badge.classList.add("dim")}
+    if(deck)deck.textContent="VINYL DECK";
+    if(ps)ps.textContent="";
+    return;
+  }
+  setSpec("specFormat",s.suffix?esc(String(s.suffix).toUpperCase()):"—");
+  setSpec("specBitrate",s.bitRate?(s.bitRate+' <small>kbps</small>'):"—");
+  setSpec("specSample",s.samplingRate?((s.samplingRate/1000)+' <small>kHz</small>'):"—");
+  setSpec("specDepth",s.bitDepth?(s.bitDepth+'<small>-bit</small>'):"—");
+  setSpec("specChannels",s.channelCount?(s.channelCount===2?"2 <small>stereo</small>":String(s.channelCount)):"—");
+  setSpec("specSize",s.size?((s.size/1048576).toFixed(1)+' <small>MB</small>'):"—");
+  var hi=isHiRes(s);
+  if(badge){badge.textContent=hi?"HI-RES AUDIO":(s.suffix?String(s.suffix).toUpperCase():"ĐANG PHÁT");badge.classList.toggle("dim",!hi)}
+  if(deck)deck.textContent=hi?"HI-RES AUDIO":(specLine(s)||"VINYL DECK");
+  if(ps)ps.textContent=specLine(s);
+}
+var vizBars=[]; for(var vi=0;vi<44;vi++)vizBars.push(0.08);
+function drawViz(t){
+  var cv=$("vizCanvas");
+  if(cv&&cv.offsetParent!==null){
+    var ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
+    ctx.clearRect(0,0,W,H);
+    var playing=state.current&&!audio.paused&&!audio.ended;
+    var n=vizBars.length, bw=W/n;
+    for(var i=0;i<n;i++){
+      var target=playing?(0.16+0.72*Math.abs(Math.sin(t/430+i*0.55)*Math.sin(t/910+i*1.7))*(1-i/(n*1.7))):0.07;
+      vizBars[i]+=(target-vizBars[i])*0.16;
+      var h=Math.max(3,vizBars[i]*H);
+      var grad=ctx.createLinearGradient(0,H-h,0,H);
+      grad.addColorStop(0,"#f2c468"); grad.addColorStop(1,"#9a5a1e");
+      ctx.fillStyle=grad;
+      var x=i*bw+bw*0.22, w=bw*0.56;
+      ctx.beginPath();
+      if(ctx.roundRect)ctx.roundRect(x,H-h,w,h,3); else ctx.rect(x,H-h,w,h);
+      ctx.fill();
+    }
+  }
+  requestAnimationFrame(drawViz);
+}
+requestAnimationFrame(drawViz);
+
+/* ================= PLAYER ENGINE ================= */
+function playSongs(songs,index){
+  if(!songs||!songs.length)return;
+  state.queue=songs.slice(); state.qIndex=Math.max(0,index||0);
+  playCurrent();
+}
+function playCurrent(){
+  var song=state.queue[state.qIndex];
+  if(!song)return;
+  state.current=song;
+  audio.src=streamUrl(song.id);
+  audio.play().catch(function(){toast("Trình duyệt chặn tự phát — bấm nút Play để nghe")});
+  state.history=[song].concat(state.history.filter(function(x){return x.id!==song.id})).slice(0,20);
+  api("scrobble",{id:song.id,submission:false}).catch(function(){});
+  syncPlayerUI(); renderQueue();
+  if(state.view==="home"||state.view==="recent")markPlayingRows();
+}
+function markPlayingRows(){
+  document.querySelectorAll(".track-row").forEach(function(r){
+    r.classList.toggle("playing",!!(state.current&&r.getAttribute("data-song")===state.current.id));
+  });
+}
+function syncPlayerUI(){
+  var s=state.current;
+  var playing=!audio.paused&&!audio.ended;
+  document.body.classList.toggle("paused",!playing);
+  $("playIcon").innerHTML=playing?'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>':'<path d="M8 5v14l11-7z"/>';
+  $("fpPlayIcon").innerHTML=$("playIcon").innerHTML;
+  if(!s){$("pTitle").textContent="Chưa phát bài nào";$("pArtist").textContent="Chọn bài hát để nghe";setArt($("pArt"),null,"♪");$("fpTitle").textContent="—";$("fpArtist").textContent="—";$("fpAlbum").textContent="";setArt($("fpArt"),null,"♪");updateSpecs(null);return}
+  $("pTitle").textContent=s.title||"—";
+  $("pArtist").textContent=s.artist||"";
+  setArt($("pArt"),s.coverArt||s.albumId,s.title);
+  $("fpTitle").textContent=s.title||"—";
+  $("fpArtist").textContent=s.artist||"";
+  $("fpAlbum").textContent=s.album||"";
+  setArt($("fpArt"),s.coverArt||s.albumId,s.title);
+  document.title=(s.title||"Mâm Than")+" · "+(s.artist||"")+" — Mâm Than Hi-Res";
+  updateSpecs(s);
+  syncFavButtons();
+  $("btnShuffle").classList.toggle("on",state.shuffle);
+  $("fpShuffle").classList.toggle("on",state.shuffle);
+  $("btnRepeat").classList.toggle("on",state.repeat>0);
+  $("fpRepeat").classList.toggle("on",state.repeat>0);
+  $("btnRepeat").title="Lặp: "+(["tắt","tất cả","một bài"][state.repeat]);
+  if("mediaSession" in navigator){
+    try{
+      navigator.mediaSession.metadata=new MediaMetadata({title:s.title||"",artist:s.artist||"",album:s.album||"",artwork:s.coverArt?[{src:coverUrl(s.coverArt,512),sizes:"512x512"}]:[]});
+    }catch(e){}
+  }
+}
+function syncFavButtons(){
+  var fav=state.current?isFavSong(state.current.id):false;
+  $("pFav").classList.toggle("faved",fav);
+  $("pFav").innerHTML=fav?ICONS.heartFill:ICONS.heart;
+  $("fpFav").classList.toggle("faved",fav);
+  $("fpFav").innerHTML=fav?ICONS.heartFill:ICONS.heart;
+}
+function next(auto){
+  if(!state.queue.length)return;
+  if(auto&&state.repeat===2){audio.currentTime=0;audio.play();return}
+  var i=state.qIndex;
+  if(state.shuffle&&state.queue.length>1){do{i=Math.floor(Math.random()*state.queue.length)}while(i===state.qIndex)}
+  else i++;
+  if(i>=state.queue.length){
+    if(auto&&state.repeat===0){audio.pause();syncPlayerUI();return}
+    i=0;
+  }
+  state.qIndex=i; playCurrent();
+}
+function prev(){
+  if(audio.currentTime>4){audio.currentTime=0;return}
+  var i=state.qIndex-1; if(i<0)i=state.queue.length-1;
+  state.qIndex=Math.max(0,i); playCurrent();
+}
+function togglePlay(){if(!state.current){toast("Hãy chọn một bài hát trước");return}if(audio.paused)audio.play();else audio.pause()}
+audio.addEventListener("play",syncPlayerUI);
+audio.addEventListener("pause",syncPlayerUI);
+audio.addEventListener("ended",function(){next(true)});
+audio.addEventListener("timeupdate",function(){
+  var d=audio.duration||0,c=audio.currentTime||0;
+  $("progressFill").style.width=(d?(c/d*100):0)+"%";
+  $("progressWrap").setAttribute("aria-valuenow",d?Math.round(c/d*100):0);
+  $("tCur").textContent=fmtDur(c); $("tTot").textContent=fmtDur(d);
+  $("fpCur").textContent=fmtDur(c); $("fpTot").textContent=fmtDur(d);
+  if(!fpSeeking)$("fpRange").value=d?Math.round(c/d*1000):0;
+});
+audio.addEventListener("error",function(){if(state.current&&!state.current._radio)toast("Không phát được bài này — kiểm tra kết nối tới server")});
+var fpSeeking=false;
+function seekToFraction(fr){
+  if(audio.duration)audio.currentTime=fr*audio.duration;
+}
+$("progressWrap").addEventListener("click",function(e){
+  var r=$("progressTrack").getBoundingClientRect();
+  seekToFraction(Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)));
+});
+$("progressWrap").addEventListener("keydown",function(e){
+  if(!audio.duration)return;
+  if(e.key==="ArrowRight")audio.currentTime=Math.min(audio.duration,audio.currentTime+10);
+  if(e.key==="ArrowLeft")audio.currentTime=Math.max(0,audio.currentTime-10);
+});
+$("fpRange").addEventListener("input",function(){fpSeeking=true;seekToFraction(this.value/1000)});
+$("fpRange").addEventListener("change",function(){fpSeeking=false});
+
+/* ================= QUEUE ================= */
+function renderQueue(){
+  var list=$("queueList");
+  if(!state.queue.length){list.innerHTML='<div class="empty" style="margin:10px">Hàng đợi đang trống.<br>Phát một bài hát hoặc dùng menu ⋮ → “Thêm vào hàng đợi”.</div>';return}
+  list.innerHTML=state.queue.map(function(s,i){
+    var cur=i===state.qIndex;
+    return '<div class="q-item'+(cur?" current":"")+'" draggable="true" data-qi="'+i+'">'
+      +'<span class="q-grip">'+ICONS.grip+'</span>'
+      +'<div class="tr-art">'+artHTML(s.coverArt||s.albumId,s.title)+'</div>'
+      +'<div style="flex:1;min-width:0"><div class="tr-title" style="'+(cur?"color:var(--accent)":"")+'">'+(cur?"▶ ":"")+esc(s.title)+'</div><div class="tr-sub">'+esc(s.artist||"")+'</div></div>'
+      +'<span class="tr-dur">'+fmtDur(s.duration)+'</span>'
+      +'<button class="row-btn" style="opacity:1" data-qrm="'+i+'" aria-label="Xóa khỏi hàng đợi">'+ICONS.x+'</button></div>';
+  }).join("");
+  list.querySelectorAll(".q-item").forEach(function(item){
+    var i=Number(item.getAttribute("data-qi"));
+    item.addEventListener("click",function(e){
+      if(e.target.closest("[data-qrm]"))return;
+      state.qIndex=i; playCurrent();
+    });
+    item.addEventListener("dragstart",function(e){item.classList.add("dragging");e.dataTransfer.setData("text/plain",String(i))});
+    item.addEventListener("dragend",function(){item.classList.remove("dragging")});
+    item.addEventListener("dragover",function(e){e.preventDefault()});
+    item.addEventListener("drop",function(e){
+      e.preventDefault();
+      var from=Number(e.dataTransfer.getData("text/plain")); var to=i;
+      if(isNaN(from)||from===to)return;
+      var moved=state.queue.splice(from,1)[0]; state.queue.splice(to,0,moved);
+      if(state.qIndex===from)state.qIndex=to;
+      else if(from<state.qIndex&&to>=state.qIndex)state.qIndex--;
+      else if(from>state.qIndex&&to<=state.qIndex)state.qIndex++;
+      renderQueue();
+    });
+  });
+  list.querySelectorAll("[data-qrm]").forEach(function(b){
+    b.addEventListener("click",function(e){
+      e.stopPropagation();
+      var i=Number(b.getAttribute("data-qrm"));
+      state.queue.splice(i,1);
+      if(i<state.qIndex)state.qIndex--;
+      else if(i===state.qIndex&&state.qIndex>=state.queue.length)state.qIndex=state.queue.length-1;
+      renderQueue();
+    });
+  });
+}
+function addToQueue(song,nextUp){
+  if(nextUp&&state.qIndex>=0){state.queue.splice(state.qIndex+1,0,song);toast("Sẽ phát tiếp: "+song.title)}
+  else{state.queue.push(song);toast("Đã thêm vào hàng đợi: "+song.title)}
+  if(!state.current){state.qIndex=0;playCurrent();return}
+  renderQueue();
+}
+
+/* ================= CONTEXT MENUS / MODALS ================= */
+function openMenu(html,x,y){
+  var m=$("ctxMenu"); m.innerHTML=html; m.classList.add("open");
+  var w=230,h=m.offsetHeight||260;
+  m.style.left=Math.min(x,window.innerWidth-w-10)+"px";
+  m.style.top=Math.min(y,window.innerHeight-h-110)+"px";
+  m.querySelectorAll("button").forEach(function(b){
+    b.addEventListener("click",function(){closeMenu();var fn=menuActions[b.getAttribute("data-act")];if(fn)fn()});
+  });
+}
+var menuActions={};
+function closeMenu(){$("ctxMenu").classList.remove("open")}
+document.addEventListener("click",function(e){if(!$("ctxMenu").contains(e.target))closeMenu()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeMenu();closeModal();$("queueDrawer").classList.remove("open");$("fullPlayer").classList.remove("open")}});
+function openSongMenu(song,x,y){
+  menuActions={
+    play:function(){playSongs([song],0)},
+    next:function(){addToQueue(song,true)},
+    queue:function(){addToQueue(song,false)},
+    fav:function(){toggleStarSong(song.id,null);setTimeout(markPlayingRows,300)},
+    playlist:function(){openAddToPlaylist(song)},
+    album:function(){if(song.albumId)navigate("album",song.albumId)},
+    artist:function(){if(song.artistId)navigate("artist",song.artistId)},
+    info:function(){openSongInfo(song)}
+  };
+  openMenu(
+    '<button data-act="play">'+ICONS.play+' Phát</button>'
+    +'<button data-act="next">'+ICONS.next+' Phát tiếp theo</button>'
+    +'<button data-act="queue">'+ICONS.queue+' Thêm vào hàng đợi</button>'
+    +'<button data-act="playlist">'+ICONS.list+' Thêm vào playlist…</button>'
+    +'<button data-act="fav">'+(isFavSong(song.id)?ICONS.heartFill:ICONS.heart)+' '+(isFavSong(song.id)?"Bỏ yêu thích":"Yêu thích")+'</button>'
+    +'<div class="ctx-sep"></div>'
+    +(song.albumId?'<button data-act="album">'+ICONS.disc+' Tới album</button>':"")
+    +(song.artistId?'<button data-act="artist">'+ICONS.mic+' Tới nghệ sĩ</button>':"")
+    +'<button data-act="info">'+ICONS.info+' Thông tin bài hát</button>',x,y);
+}
+function openAlbumMenu(al,x,y){
+  menuActions={
+    play:function(){playAlbum(al.id,false)},
+    shuffle:function(){playAlbum(al.id,true)},
+    queue:function(){api("getAlbum",{id:al.id}).then(function(r){asArray((r.album||{}).song).forEach(function(s){state.queue.push(s)});renderQueue();toast("Đã thêm cả album vào hàng đợi")})},
+    fav:function(){toggleStar("album",al.id).then(function(){toast("Đã cập nhật yêu thích")})},
+    info:function(){navigate("album",al.id)}
+  };
+  openMenu(
+    '<button data-act="play">'+ICONS.play+' Phát</button>'
+    +'<button data-act="shuffle">'+ICONS.shuffle+' Phát trộn</button>'
+    +'<button data-act="queue">'+ICONS.queue+' Thêm vào hàng đợi</button>'
+    +'<button data-act="fav">'+(state.starredAlbums[al.id]?ICONS.heartFill:ICONS.heart)+' '+(state.starredAlbums[al.id]?"Bỏ yêu thích":"Yêu thích")+'</button>'
+    +'<button data-act="info">'+ICONS.info+' Thông tin album</button>',x,y);
+}
+function openSongInfo(song){
+  openModal('<h3>Thông tin bài hát</h3><dl class="kv">'
+    +'<dt>Tên bài</dt><dd>'+esc(song.title)+'</dd><dt>Nghệ sĩ</dt><dd>'+esc(song.artist||"")+'</dd>'
+    +'<dt>Album</dt><dd>'+esc(song.album||"")+'</dd>'+(song.year?'<dt>Năm</dt><dd>'+song.year+'</dd>':"")
+    +(song.genre?'<dt>Thể loại</dt><dd>'+esc(song.genre)+'</dd>':"")
+    +'<dt>Thời lượng</dt><dd>'+fmtDur(song.duration)+'</dd>'
+    +(song.bitRate?'<dt>Bitrate</dt><dd>'+song.bitRate+' kbps</dd>':"")
+    +(song.samplingRate?'<dt>Sample rate</dt><dd>'+(song.samplingRate/1000)+' kHz</dd>':"")
+    +(song.bitDepth?'<dt>Bit depth</dt><dd>'+song.bitDepth+'-bit</dd>':"")
+    +(song.channelCount?'<dt>Kênh</dt><dd>'+song.channelCount+'</dd>':"")
+    +(song.suffix?'<dt>Định dạng</dt><dd>'+esc(song.suffix.toUpperCase())+'</dd>':"")
+    +(song.size?'<dt>Dung lượng</dt><dd>'+(song.size/1048576).toFixed(1)+' MB</dd>':"")
+    +(song.playCount!=null?'<dt>Lượt nghe (server)</dt><dd>'+song.playCount+'</dd>':"")
+    +'</dl><div class="modal-actions"><button class="btn btn-primary" data-close>Đóng</button></div>');
+}
+function openAddToPlaylist(song){
+  if(!state.playlists.length){
+    openModal('<h3>Thêm vào playlist</h3><p class="muted">Chưa có playlist nào. Tạo playlist mới với bài này?</p><div class="modal-actions"><button class="btn btn-ghost" data-close>Hủy</button><button class="btn btn-primary" id="atpNew">Tạo mới</button></div>');
+    $("atpNew").addEventListener("click",function(){closeModal();createPlaylistPrompt()});
+    return;
+  }
+  openModal('<h3>Thêm vào playlist</h3><p class="muted small">Bài: '+esc(song.title)+'</p>'
+    + state.playlists.map(function(p){return '<button class="nav-item" data-atp="'+esc(p.id)+'">'+ICONS.list+'<span class="pl-name">'+esc(p.name)+'</span></button>'}).join("")
+    +'<div class="modal-actions"><button class="btn btn-ghost" data-close>Hủy</button></div>');
+  document.querySelectorAll("[data-atp]").forEach(function(b){
+    b.addEventListener("click",function(){
+      api("updatePlaylist",{playlistId:b.getAttribute("data-atp"),songIdToAdd:song.id}).then(function(){
+        closeModal(); toast("Đã thêm vào playlist");
+      }).catch(function(e){toast(e.message)});
+    });
+  });
+}
+function openConfirm(title,body,onOk){
+  openModal('<h3>'+esc(title)+'</h3><p class="muted">'+esc(body)+'</p><div class="modal-actions"><button class="btn btn-ghost" data-close>Hủy</button><button class="btn btn-primary" id="cfOk" style="background:var(--red);color:#fff">Đồng ý</button></div>');
+  $("cfOk").addEventListener("click",function(){closeModal();onOk()});
+}
+function openModal(html){
+  $("modalBox").innerHTML=html; $("modalWrap").classList.add("open");
+  $("modalBox").querySelectorAll("[data-close]").forEach(function(b){b.addEventListener("click",closeModal)});
+}
+function closeModal(){$("modalWrap").classList.remove("open")}
+$("modalWrap").addEventListener("click",function(e){if(e.target===this)closeModal()});
+
+/* ================= GLOBAL WIRING ================= */
+$("btnPlay").addEventListener("click",togglePlay);
+$("fpPlay").addEventListener("click",togglePlay);
+$("btnNext").addEventListener("click",function(){next(false)});
+$("fpNext").addEventListener("click",function(){next(false)});
+$("btnPrev").addEventListener("click",prev);
+$("fpPrev").addEventListener("click",prev);
+function cycleRepeat(){state.repeat=(state.repeat+1)%3;syncPlayerUI();toast("Lặp: "+["tắt","toàn bộ hàng đợi","một bài"][state.repeat])}
+$("btnRepeat").addEventListener("click",cycleRepeat);
+$("fpRepeat").addEventListener("click",cycleRepeat);
+function toggleShuffle(){state.shuffle=!state.shuffle;syncPlayerUI();toast(state.shuffle?"Đã bật trộn bài":"Đã tắt trộn bài")}
+$("btnShuffle").addEventListener("click",toggleShuffle);
+$("fpShuffle").addEventListener("click",toggleShuffle);
+$("pFav").addEventListener("click",function(e){e.stopPropagation();if(state.current)toggleStarSong(state.current.id,null)});
+$("fpFav").addEventListener("click",function(){if(state.current)toggleStarSong(state.current.id,null)});
+$("volRange").addEventListener("input",function(){audio.volume=Number(this.value);audio.muted=false});
+$("btnMute").addEventListener("click",function(){audio.muted=!audio.muted;toast(audio.muted?"Đã tắt tiếng":"Đã bật tiếng")});
+$("btnQueue").addEventListener("click",function(){$("queueDrawer").classList.toggle("open");renderQueue()});
+$("fpQueue").addEventListener("click",function(){$("fullPlayer").classList.remove("open");$("queueDrawer").classList.add("open");renderQueue()});
+$("queueClose").addEventListener("click",function(){$("queueDrawer").classList.remove("open")});
+$("queueClear").addEventListener("click",function(){
+  var cur=state.current; state.queue=cur?[cur]:[]; state.qIndex=cur?0:-1; renderQueue(); toast("Đã xóa hàng đợi");
+});
+$("btnFull").addEventListener("click",function(){$("fullPlayer").classList.add("open")});
+$("pInfo").addEventListener("click",function(e){if(e.target.closest("button"))return;$("fullPlayer").classList.add("open")});
+$("fpClose").addEventListener("click",function(){$("fullPlayer").classList.remove("open")});
+$("menuBtn").addEventListener("click",function(){document.body.classList.toggle("sb-open")});
+$("collapseBtn").addEventListener("click",function(){document.body.classList.toggle("sb-collapsed")});
+$("adminLinkBtn").addEventListener("click",function(){
+  window.open((S.server||DEFAULT_SERVER)+"/","_blank","noopener");
+});
+$("userAvatar").addEventListener("click",function(){navigate("settings")});
+document.querySelectorAll("#bottomNav button").forEach(function(b){
+  b.addEventListener("click",function(){
+    var v=b.getAttribute("data-nav");
+    if(v==="search"){navigate("search","");var si=$("searchInput");if(si)si.focus();return}
+    navigate(v);
+  });
+});
+var searchTimer=null;
+$("searchInput").addEventListener("input",function(){
+  clearTimeout(searchTimer); var q=this.value;
+  searchTimer=setTimeout(function(){navigate("search",q)},320);
+});
+$("searchInput").addEventListener("keydown",function(e){if(e.key==="Enter"){clearTimeout(searchTimer);navigate("search",this.value)}});
+document.addEventListener("keydown",function(e){
+  if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA"||e.target.tagName==="SELECT")return;
+  if(e.code==="Space"){e.preventDefault();togglePlay()}
+  if(e.key==="ArrowRight"&&e.shiftKey)next(false);
+  if(e.key==="ArrowLeft"&&e.shiftKey)prev();
+});
+
+/* ================= INIT ================= */
+buildNav();
+setConnUI();
+syncPlayerUI();
+renderConnect();
+</script>
+  </body>
+</html>
