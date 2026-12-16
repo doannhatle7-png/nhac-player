@@ -361,7 +361,7 @@
       @keyframes vinylSpin{to{transform:rotate(360deg)}}
       /* ---- Mâm đĩa than (full player) ---- */
       #fullPlayer{background:radial-gradient(900px 560px at 50% -8%,rgba(217,154,69,.16),transparent 62%),linear-gradient(180deg,#1e130a,#120b06)}
-      .turntable{position:relative;width:min(440px,90vw);aspect-ratio:1/1;margin-top:14px;border-radius:24px;
+      .turntable{position:relative;width:min(440px,90vw);aspect-ratio:1/1;margin-top:14px;border-radius:24px;container-type:inline-size;
         background:repeating-linear-gradient(94deg,rgba(255,214,150,.05) 0 2px,transparent 2px 8px),linear-gradient(150deg,#4a2c14,#2c1a0a 55%,#211205);
         border:1px solid #6b4a24;box-shadow:0 30px 70px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,220,160,.25)}
       .platter{position:absolute;inset:20px;border-radius:50%;background:radial-gradient(circle,#3d3d3d,#1a1a1a 70%);box-shadow:inset 0 0 0 2px rgba(232,181,77,.35),0 14px 34px rgba(0,0,0,.55)}
@@ -401,7 +401,46 @@
       .spec-grid dt{font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-family:"IBM Plex Mono",monospace}
       .spec-grid dd{margin:2px 0 0;font-family:"IBM Plex Mono",monospace;font-size:.98rem;font-weight:600;color:#ffe9c4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
       .spec-grid dd small{font-size:.68rem;color:var(--muted);font-weight:400}
-      @media (max-width:520px){.spec-grid{grid-template-columns:repeat(2,1fr)}.tonearm{transform:rotate(-7deg) scale(.82)}body:not(.paused) .tonearm{transform:rotate(21deg) scale(.82)}}
+      @media (max-width:520px){.spec-grid{grid-template-columns:repeat(2,1fr)}}
+      /* Cần đĩa + mâm co theo kích thước mâm thật (cqw) để nhỏ lại vẫn đúng tỷ lệ */
+      .platter{inset:4.5cqw}.vinyl{inset:1.6cqw}.spindle{width:3cqw;height:3cqw}
+      .tonearm{top:3.6cqw;right:5cqw;width:43cqw;height:48cqw}
+      .tonearm-base{top:.5cqw;right:1.8cqw;width:12cqw;height:12cqw}
+      .tonearm-arm{top:6cqw;right:7cqw;width:1.4cqw;height:38cqw}
+      .tonearm-head{top:42.5cqw;right:4.5cqw;width:6cqw;height:7.7cqw}
+      .deck-badge{left:4cqw;bottom:3.2cqw}.deck-rpm{right:4cqw;bottom:3.2cqw}
+      #fpAlbum:empty{display:none}
+      .fp-pick{margin-top:12px}
+      .spec-panel.is-empty .spec-grid{display:none}
+      .spec-panel.is-empty{padding-bottom:14px}
+      /* ---- Đang phát trên điện thoại: vừa đúng 1 màn hình, không cuộn ---- */
+      @media (max-width:820px) and (orientation:portrait){
+        #fullPlayer{height:100dvh;overflow:hidden;justify-content:space-between;
+          padding:calc(10px + env(safe-area-inset-top,0px)) 16px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+        #fullPlayer .turntable{width:min(90vw,360px,calc(100dvh - 452px));margin-top:2px;flex:0 0 auto}
+        .deck-rpm{display:none}
+        .deck-badge{max-width:88%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .fp-meta{margin-top:10px;width:min(480px,94vw)}
+        .fp-title{font-size:1.18rem;line-height:1.28;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+        #fpArtist,#fpAlbum{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .fp-pick{margin-top:10px}
+        #vizCanvas{height:34px;margin-top:6px;width:min(480px,94vw)}
+        .spec-panel{width:min(480px,94vw);margin-top:8px;padding:9px 12px 10px;border-radius:13px}
+        .spec-panel.is-empty{padding-bottom:9px}
+        .spec-head{font-size:.66rem}
+        .spec-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 13px;margin:6px 0 0}
+        .spec-grid dt{display:none}
+        .spec-grid dd{margin:0;font-size:.86rem;white-space:nowrap}
+        .spec-grid>div:not(:last-child) dd::after{content:" ·";color:var(--faint)}
+        .fp-range{width:min(480px,94vw);margin-top:6px}
+        .fp-range input{height:30px}
+        .fp-times{width:min(480px,94vw)}
+        .fp-controls{gap:10px;margin-top:2px}
+        .fp-controls .p-play{width:62px;height:62px}
+        .fp-controls .p-btn{width:48px;height:48px}
+        .fp-extra{margin-top:0!important}
+        .fp-extra .p-btn{width:42px;height:42px}
+      }
       /* ---- Connect hero + home deck strip ---- */
       .connect-card{background:linear-gradient(165deg,#2c1c0e,#201307);border-color:var(--line2);max-width:620px}
       .connect-hero{display:flex;gap:18px;align-items:center;margin-bottom:20px;flex-wrap:wrap}
@@ -528,12 +567,13 @@
         <div class="deck-badge" id="deckBadge">VINYL DECK</div><div class="deck-rpm">33⅓ RPM</div>
       </div>
       <div class="fp-meta">
-        <div class="fp-title" id="fpTitle">—</div>
-        <div class="muted" id="fpArtist">—</div>
+        <div class="fp-title" id="fpTitle">Chưa chọn bài</div>
+        <div class="muted" id="fpArtist">Chọn một bài trong thư viện để bắt đầu nghe</div>
         <div class="faint small" id="fpAlbum"></div>
+        <button class="btn btn-primary btn-sm fp-pick" id="fpPick">Chọn bài trong thư viện</button>
       </div>
       <canvas id="vizCanvas" width="560" height="72" aria-label="Sóng nhạc" role="img"></canvas>
-      <section class="spec-panel" aria-label="Thông số Hi-Res của bài đang phát">
+      <section class="spec-panel is-empty" id="specPanel" aria-label="Thông số Hi-Res của bài đang phát">
         <div class="spec-head"><span>Thông số Hi-Res</span><span class="hires-badge dim" id="hiresBadge">CHƯA PHÁT</span></div>
         <dl class="spec-grid">
           <div><dt>Định dạng</dt><dd id="specFormat">—</dd></div>
@@ -553,7 +593,7 @@
         <button class="p-btn" id="fpNext" aria-label="Bài tiếp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
         <button class="p-btn" id="fpRepeat" aria-label="Lặp lại"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
       </div>
-      <div style="display:flex;gap:8px;margin-top:8px">
+      <div class="fp-extra" style="display:flex;gap:8px;margin-top:8px">
         <button class="p-btn" id="fpFav" aria-label="Yêu thích"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4 1 4.4 2.6C13 6 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg></button>
       </div>
     </div>
@@ -1552,7 +1592,8 @@ function isHiRes(s){
 }
 function setSpec(id,val){var el=$(id);if(el)el.innerHTML=val}
 function updateSpecs(s){
-  var badge=$("hiresBadge"), deck=$("deckBadge"), ps=$("pSpecs");
+  var badge=$("hiresBadge"), deck=$("deckBadge"), ps=$("pSpecs"), panel=$("specPanel");
+  if(panel)panel.classList.toggle("is-empty",!s);
   if(!s){
     ["specFormat","specBitrate","specSample","specDepth","specChannels","specSize"].forEach(function(id){setSpec(id,"—")});
     if(badge){badge.textContent="CHƯA PHÁT";badge.classList.add("dim")}
@@ -1624,7 +1665,8 @@ function syncPlayerUI(){
   document.body.classList.toggle("paused",!playing);
   $("playIcon").innerHTML=playing?'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>':'<path d="M8 5v14l11-7z"/>';
   $("fpPlayIcon").innerHTML=$("playIcon").innerHTML;
-  if(!s){$("pTitle").textContent="Chưa phát bài nào";$("pArtist").textContent="Chọn bài hát để nghe";setArt($("pArt"),null,"♪");$("fpTitle").textContent="—";$("fpArtist").textContent="—";$("fpAlbum").textContent="";setArt($("fpArt"),null,"♪");updateSpecs(null);return}
+  if(!s){$("pTitle").textContent="Chưa phát bài nào";$("pArtist").textContent="Chọn bài hát để nghe";setArt($("pArt"),null,"♪");$("fpTitle").textContent="Chưa chọn bài";$("fpArtist").textContent="Chọn một bài trong thư viện để bắt đầu nghe";$("fpAlbum").textContent="";$("fpPick").style.display="";setArt($("fpArt"),null,"♪");updateSpecs(null);return}
+  $("fpPick").style.display="none";
   $("pTitle").textContent=s.title||"—";
   $("pArtist").textContent=s.artist||"";
   setArt($("pArt"),s.coverArt||s.albumId,s.title);
@@ -1870,6 +1912,7 @@ $("queueClear").addEventListener("click",function(){
 $("btnFull").addEventListener("click",function(){$("fullPlayer").classList.add("open")});
 $("pInfo").addEventListener("click",function(e){if(e.target.closest("button"))return;$("fullPlayer").classList.add("open")});
 $("fpClose").addEventListener("click",function(){$("fullPlayer").classList.remove("open")});
+$("fpPick").addEventListener("click",function(){$("fullPlayer").classList.remove("open");navigate("albums")});
 $("menuBtn").addEventListener("click",function(){document.body.classList.toggle("sb-open")});
 $("collapseBtn").addEventListener("click",function(){document.body.classList.toggle("sb-collapsed")});
 $("adminLinkBtn").addEventListener("click",function(){
