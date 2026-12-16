@@ -602,6 +602,38 @@ function md5(s){return md5Hex(md51(unescape(encodeURIComponent(s))))}
 /* ================= STATE ================= */
 var DEFAULT_SERVER = "https://nhac.tail4e6d3a.ts.net";
 var S = { server:"", user:"", token:"", salt:"", passEnc:"", authMode:"token", connected:false };
+
+/* ================= PHIÊN ĐĂNG NHẬP ĐÃ NHỚ =================
+   Lưu phiên vào localStorage của chính trình duyệt này để F5 / đóng mở lại
+   tab vẫn vào thẳng thư viện. Ưu tiên lưu token+salt (MD5 của mật khẩu kèm
+   salt) — đủ để gọi Subsonic API mà không cần mật khẩu thô. Chỉ khi tài
+   khoản không nhận token và phải dùng authMode "password" mới lưu kèm
+   passEnc (mật khẩu mã hoá hex) vì không có nó thì không khôi phục được.
+   Đăng xuất sẽ xóa hẳn phiên đã lưu. Mọi truy cập localStorage đều bọc
+   try/catch: khung nhúng/chế độ riêng tư chặn storage thì trang vẫn chạy,
+   chỉ là không nhớ phiên. */
+var SESSION_KEY = "mamThanSession.v1";
+function saveSession(){
+  try{
+    var data={server:S.server,user:S.user,token:S.token,salt:S.salt,authMode:S.authMode};
+    if(S.authMode==="password"&&S.passEnc)data.passEnc=S.passEnc;
+    localStorage.setItem(SESSION_KEY,JSON.stringify(data));
+  }catch(e){}
+}
+function loadSession(){
+  try{
+    var raw=localStorage.getItem(SESSION_KEY);
+    if(!raw)return null;
+    var d=JSON.parse(raw);
+    if(!d||!d.server||!d.user)return null;
+    if(d.authMode==="password"){ if(!d.passEnc)return null; }
+    else if(!d.token||!d.salt)return null;
+    return d;
+  }catch(e){return null}
+}
+function clearSession(){
+  try{localStorage.removeItem(SESSION_KEY)}catch(e){}
+}
 var state = {
   view:"home", param:null,
   queue:[], qIndex:-1, current:null,
@@ -914,7 +946,7 @@ function probeConnection(server,outEl){
 function renderConnect(){
   $("viewInner").innerHTML =
    '<div class="connect-card"><div class="connect-hero"><div class="mini-vinyl" aria-hidden="true"><span>33⅓</span></div><div style="flex:1;min-width:220px"><div class="hero-kind">Đĩa than retro · Audiophile Hi-Res</div><h1 style="margin-top:4px">Mâm than của anh</h1><div class="spec-chips"><span>ĐĨA QUAY + CẦN KIM</span><span>FLAC / HI-RES SPECS</span><span>SÓNG NHẠC</span></div></div></div>'
-  +'<p class="muted" style="margin:0">Đăng nhập bằng tài khoản Navidrome của anh — nhạc phát thẳng từ máy chứa nhạc qua link Funnel, bìa album làm nhãn đĩa, thông số Hi-Res (định dạng, bitrate, sample rate, bit depth) hiện ngay trên mâm. Mật khẩu không lưu, chỉ giữ trong phiên mở trang này.</p>'
+  +'<p class="muted" style="margin:0">Đăng nhập bằng tài khoản Navidrome của anh — nhạc phát thẳng từ máy chứa nhạc qua link Funnel, bìa album làm nhãn đĩa, thông số Hi-Res (định dạng, bitrate, sample rate, bit depth) hiện ngay trên mâm. Đăng nhập một lần, trình duyệt này sẽ nhớ phiên — F5 hay đóng mở lại tab vẫn vào thẳng thư viện; muốn quên phiên thì bấm Đăng xuất trong “Kết nối &amp; Cài đặt”. Đừng đăng nhập trên máy lạ.</p>'
   +'<form id="connForm" novalidate><div class="field"><label for="cfServer">Địa chỉ server Navidrome</label><input id="cfServer" type="text" inputmode="url" autocomplete="url" autocapitalize="none" autocorrect="off" spellcheck="false" value="'+esc(S.server||DEFAULT_SERVER)+'" required></div>'
   +'<div class="field"><label for="cfUser">Tên đăng nhập Navidrome</label><input id="cfUser" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Ví dụ: admin" value="'+esc(S.user)+'" required>'
   +'<div class="hint">Tên user anh tạo trong Navidrome — không phải email hay tài khoản Google. Chữ hoa/thường phải đúng như lúc tạo.</div></div>'
@@ -969,7 +1001,7 @@ function renderConnect(){
     S.server=server; S.user=user; S.salt=salt; S.token=md5(pass+salt);
     S.passEnc=""; S.authMode="token"; S.connected=false;
     function finishOk(){
-      S.connected=true; setConnUI();
+      S.connected=true; saveSession(); setConnUI();
       return refreshStarred().then(refreshPlaylists).then(function(){
         toast("Đã kết nối tới Navidrome");
         navigate("home");
@@ -1019,6 +1051,50 @@ function refreshPlaylists(){
     state.playlists=asArray((r.playlists||{}).playlist);
     buildNav();
   }).catch(function(){state.playlists=[];buildNav()});
+}
+/* Khôi phục phiên đã nhớ khi tải trang: ping kiểm tra trước khi vào thư viện.
+   - Ping OK: vào thẳng, không hiện form.
+   - Sai/hết hạn (code 40): xóa phiên đã lưu, hiện form đăng nhập lại.
+   - Không tới được máy nhạc (mạng/server tắt): GIỮ phiên đã lưu, hiện màn
+     hình thử lại — máy nhạc sống lại là F5 vào thẳng, không phải đăng nhập lại. */
+function restoreSession(){
+  var saved=loadSession();
+  if(!saved){renderConnect();return}
+  S.server=saved.server; S.user=saved.user; S.token=saved.token||""; S.salt=saved.salt||"";
+  S.passEnc=saved.passEnc||""; S.authMode=saved.authMode==="password"?"password":"token";
+  S.connected=false; setConnUI();
+  $("viewInner").innerHTML='<div class="connect-card" style="text-align:center"><div class="mini-vinyl" aria-hidden="true" style="margin:6px auto 18px"><span>33⅓</span></div>'
+    +'<h1>Đang vào lại thư viện…</h1><p class="muted">Phiên đăng nhập của <b style="color:var(--text)">'+esc(S.user)+'</b> đã được nhớ trên trình duyệt này, đang kiểm tra với máy chứa nhạc.</p>'
+    +'<div class="spin" role="status" aria-label="Đang kết nối lại"></div></div>';
+  api("ping").then(function(){
+    S.connected=true; saveSession(); setConnUI();
+    return refreshStarred().then(refreshPlaylists).then(function(){
+      toast("Đã vào lại bằng phiên đã nhớ — "+S.user);
+      navigate("home");
+    });
+  }).catch(function(err){
+    S.connected=false; setConnUI();
+    if(err&&err.code===40){
+      clearSession(); S.token=""; S.salt=""; S.passEnc=""; S.authMode="token";
+      renderConnect();
+      var msg=$("cfMsg");
+      if(msg){msg.style.color="var(--red)";msg.textContent="Phiên đăng nhập đã nhớ không còn đúng nữa (mật khẩu có thể đã đổi) — anh đăng nhập lại nhé. Đăng nhập xong trình duyệt sẽ nhớ phiên mới."}
+    }else{
+      renderReconnect(err);
+    }
+  });
+}
+function renderReconnect(err){
+  $("viewInner").innerHTML='<div class="connect-card" style="text-align:center"><div class="mini-vinyl" aria-hidden="true" style="margin:6px auto 18px;animation-play-state:paused"><span>33⅓</span></div>'
+    +'<h1>Chưa tới được máy chứa nhạc</h1>'
+    +'<p class="muted">Phiên đăng nhập của <b style="color:var(--text)">'+esc(S.user)+'</b> vẫn được nhớ trên trình duyệt này — đây là lỗi kết nối ('+esc(err&&err.message?err.message:"lỗi mạng")+'), không phải văng đăng nhập. Anh kiểm tra máy chứa nhạc còn bật, rồi bấm Thử kết nối lại (hoặc F5) là vào thẳng thư viện.</p>'
+    +'<div class="modal-actions" style="justify-content:center;flex-wrap:wrap"><button class="btn btn-primary" type="button" id="rcRetry">Thử kết nối lại</button>'
+    +'<button class="btn btn-ghost" type="button" id="rcOther">Đăng nhập tài khoản khác</button></div></div>';
+  $("rcRetry").addEventListener("click",restoreSession);
+  $("rcOther").addEventListener("click",function(){
+    clearSession(); S.token=""; S.salt=""; S.passEnc=""; S.authMode="token"; S.connected=false;
+    setConnUI(); renderConnect();
+  });
 }
 
 /* ================= HOME / DISCOVER / RECENT ================= */
@@ -1421,9 +1497,9 @@ function renderSettings(){
   var h='<h1 class="page-title">Kết nối & Cài đặt</h1>'
     +'<dl class="kv"><dt>Trạng thái</dt><dd>'+(S.connected?'<span style="color:var(--green)">● Đã kết nối</span>':'<span style="color:var(--red)">● Chưa kết nối</span>')+'</dd>'
     +'<dt>Server</dt><dd>'+esc(S.server||"(chưa đặt)")+'</dd><dt>Tài khoản</dt><dd>'+esc(S.user||"—")+'</dd>'
-    +'<dt>Cách xác thực</dt><dd>Subsonic API — mật khẩu được băm MD5 kèm salt ngẫu nhiên, không gửi dạng thô, chỉ giữ trong phiên mở trang.</dd></dl>'
+    +'<dt>Cách xác thực</dt><dd>Subsonic API — mật khẩu được băm MD5 kèm salt ngẫu nhiên, không gửi dạng thô. Phiên đăng nhập được nhớ trên chính trình duyệt này (F5 / mở lại tab vẫn vào thẳng thư viện); bấm Đăng xuất để xóa phiên đã nhớ.</dd></dl>'
     +'<div class="hero-actions">'
-    +(S.connected?'<button class="btn btn-ghost" id="setDisconnect">Ngắt kết nối</button>':'<button class="btn btn-primary" id="setConnect">Kết nối tới Navidrome</button>')
+    +(S.connected?'<button class="btn btn-ghost" id="setDisconnect">Đăng xuất</button>':'<button class="btn btn-primary" id="setConnect">Kết nối tới Navidrome</button>')
     +(adminUrl?'<a class="btn btn-ghost" href="'+esc(adminUrl)+'" target="_blank" rel="noopener">Mở trang quản trị gốc ↗</a>':"")
     +(isStandaloneFile()?"":'<button class="btn btn-ghost" id="setDownload">Tải bản chạy ngoài (.html)</button>')
     +'</div>'
@@ -1433,8 +1509,9 @@ function renderSettings(){
     +'<dt>Link hiện tại</dt><dd>Link cố định qua Tailscale Funnel: <i>nhac.tail4e6d3a.ts.net</i> — không đổi khi khởi động lại máy. Tên miền riêng anhvan.qd.je có thể đặt chuyển hướng về link này để dễ nhớ khi chia sẻ.</dd></dl>';
   $("viewInner").innerHTML=h;
   var dc=$("setDisconnect"); if(dc)dc.addEventListener("click",function(){
-    S.connected=false;S.token="";S.passEnc="";S.authMode="token";audio.pause();audio.removeAttribute("src");state.current=null;state.queue=[];
-    setConnUI(); syncPlayerUI(); toast("Đã ngắt kết nối"); navigate("settings");
+    clearSession();
+    S.connected=false;S.token="";S.salt="";S.passEnc="";S.authMode="token";audio.pause();audio.removeAttribute("src");state.current=null;state.queue=[];
+    setConnUI(); syncPlayerUI(); toast("Đã đăng xuất — phiên đã nhớ trên trình duyệt này đã bị xóa"); navigate("settings");
   });
   var cn=$("setConnect"); if(cn)cn.addEventListener("click",renderConnect);
   var sd=$("setDownload"); if(sd)sd.addEventListener("click",downloadStandalone);
@@ -1823,7 +1900,7 @@ document.addEventListener("keydown",function(e){
 buildNav();
 setConnUI();
 syncPlayerUI();
-renderConnect();
+restoreSession();
 </script>
   </body>
 </html>
